@@ -5,6 +5,8 @@ use rand::seq::SliceRandom;
 
 pub const HAND_SIZE: usize = 6;
 pub const MAX_TALON: usize = 24;
+pub const MAX_TABLE: usize = 6;
+pub type Table = [(Card, Option<Card>); MAX_TABLE];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
@@ -14,7 +16,7 @@ pub enum Action {
     End,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Phase {
     Attack,
     Defend,
@@ -22,7 +24,7 @@ pub enum Phase {
     Over,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 pub struct Durak {
     pub hands: [Hand; 2],
     pub talon: [Card; MAX_TALON],
@@ -30,7 +32,8 @@ pub struct Durak {
     pub trump_card: Card,
     pub trump: u8,
     pub attacker: usize,
-    pub table: Vec<(Card, Option<Card>)>,
+    pub table: Table,
+    pub table_len: usize,
     pub discard: Hand,
     pub phase: Phase,
     pub max_attacks: usize,
@@ -62,7 +65,8 @@ impl Durak {
             trump_card,
             trump,
             attacker,
-            table: Vec::new(),
+            table: [(0, None); MAX_TABLE],
+            table_len: 0,
             discard: Hand::new(),
             phase: Phase::Attack,
             max_attacks,
@@ -77,7 +81,7 @@ impl Durak {
 
         if self.phase == Phase::Defend {
             let defender = 1 - self.attacker;
-            let attack_card = self.table[self.table.len() - 1].0;
+            let attack_card = self.table[self.table_len - 1].0;
             let mut actions = Vec::new();
 
             for card in self.hands[defender].cards() {
@@ -89,7 +93,7 @@ impl Durak {
             return actions;
         }
 
-        if self.phase == Phase::Attack && self.table.is_empty() {
+        if self.phase == Phase::Attack && self.table_len == 0 {
             let mut actions = Vec::new();
             for card in self.hands[self.attacker].cards() {
                 actions.push(Action::Attack(card));
@@ -98,9 +102,9 @@ impl Durak {
         }
 
         let mut actions = Vec::new();
-        if self.table.len() < self.max_attacks {
+        if self.table_len < self.max_attacks {
             let mut table_ranks = Vec::new();
-            for &(attack, defence) in &self.table {
+            for &(attack, defence) in &self.table[..self.table_len] {
                 table_ranks.push(rank(attack));
                 if let Some(card) = defence {
                     table_ranks.push(rank(card));
@@ -132,7 +136,7 @@ impl Durak {
         for card in self.discard.cards() {
             seen.add(card);
         }
-        for &(attack, defence) in &self.table {
+        for &(attack, defence) in &self.table[..self.table_len] {
             seen.add(attack);
             if let Some(card) = defence {
                 seen.add(card);
@@ -159,7 +163,7 @@ impl Durak {
         let defender = 1 - self.attacker;
         let mut played = Hand::new();
 
-        for &(attack, defence) in &self.table {
+        for &(attack, defence) in &self.table[..self.table_len] {
             played.add(attack);
             if let Some(card) = defence {
                 played.add(card);
@@ -176,7 +180,7 @@ impl Durak {
             }
         }
 
-        self.table.clear();
+        self.table_len = 0;
         self.draw(self.attacker);
         self.draw(defender);
 
@@ -206,7 +210,8 @@ impl Durak {
         match action {
             Action::Attack(card) => {
                 self.hands[self.attacker].remove(card);
-                self.table.push((card, None));
+                self.table[self.table_len] = (card, None);
+                self.table_len += 1;
                 if self.phase != Phase::Taking {
                     self.phase = Phase::Defend;
                 }
@@ -214,8 +219,7 @@ impl Durak {
             Action::Defend(card) => {
                 let defender = 1 - self.attacker;
                 self.hands[defender].remove(card);
-                let last = self.table.len() - 1;
-                self.table[last].1 = Some(card);
+                self.table[self.table_len - 1].1 = Some(card);
                 self.phase = Phase::Attack;
             }
             Action::Take => {

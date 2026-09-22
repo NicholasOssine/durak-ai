@@ -53,7 +53,7 @@ fn simulate(game: &mut Durak, rng: &mut SmallRng) -> f64 {
 }
 
 fn determinize(game: &Durak, player: usize, rng: &mut SmallRng) -> Durak {
-    let mut state = game.clone();
+    let mut state = *game;
     let opponent = 1 - player;
     let has_talon = game.talon_len > 0;
     let mut unknown: Vec<_> = game.hidden_from(player).cards().collect();
@@ -221,7 +221,7 @@ fn iterate(tree: &mut Vec<Node>, game: &Durak, player: usize, rng: &mut SmallRng
 }
 
 fn deduced(game: &Durak, player: usize) -> Durak {
-    let mut state = game.clone();
+    let mut state = *game;
     state.hands[1 - player] = game.hidden_from(player);
     state
 }

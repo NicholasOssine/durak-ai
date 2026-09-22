@@ -1,5 +1,5 @@
 use crate::cards::{Card, DECK_SIZE, suit};
-use crate::engine::{Action, Durak, MAX_TALON, Phase};
+use crate::engine::{Action, Durak, MAX_TABLE, MAX_TALON, Phase, Table};
 use crate::hand::Hand;
 use crate::search;
 use rand::rngs::SmallRng;
@@ -24,13 +24,17 @@ fn parse_phase(text: &str) -> Option<Phase> {
     }
 }
 
-fn parse_table(text: &str) -> Option<Vec<(Card, Option<Card>)>> {
+fn parse_table(text: &str) -> Option<(Table, usize)> {
+    let mut table = [(0, None); MAX_TABLE];
     if text == "-" {
-        return Some(Vec::new());
+        return Some((table, 0));
     }
 
-    let mut table = Vec::new();
+    let mut len = 0;
     for entry in text.split(',') {
+        if len == MAX_TABLE {
+            return None;
+        }
         let (attack, defence) = entry.split_once(':')?;
         let attack = attack.parse().ok()?;
         let defence = if defence == "-" {
@@ -38,9 +42,10 @@ fn parse_table(text: &str) -> Option<Vec<(Card, Option<Card>)>> {
         } else {
             Some(defence.parse().ok()?)
         };
-        table.push((attack, defence));
+        table[len] = (attack, defence);
+        len += 1;
     }
-    Some(table)
+    Some((table, len))
 }
 
 fn parse_hand(text: &str) -> Option<Hand> {
@@ -65,6 +70,7 @@ fn parse_state(fields: &[&str]) -> Option<Durak> {
         return None;
     }
     let trump_card = fields[4].parse().ok()?;
+    let (table, table_len) = parse_table(fields[5])?;
 
     Some(Durak {
         hands: [parse_hand(fields[0])?, parse_hand(fields[1])?],
@@ -73,7 +79,8 @@ fn parse_state(fields: &[&str]) -> Option<Durak> {
         trump_card,
         trump: suit(trump_card),
         attacker: fields[6].parse().ok()?,
-        table: parse_table(fields[5])?,
+        table,
+        table_len,
         discard: parse_hand(fields[2])?,
         phase: parse_phase(fields[7])?,
         max_attacks: fields[8].parse().ok()?,
