@@ -16,6 +16,52 @@ pub enum Action {
     End,
 }
 
+pub const MAX_ACTIONS: usize = DECK_SIZE + 1;
+
+#[derive(Clone, Copy)]
+pub struct ActionList {
+    items: [Action; MAX_ACTIONS],
+    len: usize,
+}
+
+impl ActionList {
+    fn new() -> ActionList {
+        ActionList {
+            items: [Action::Take; MAX_ACTIONS],
+            len: 0,
+        }
+    }
+
+    fn push(&mut self, action: Action) {
+        self.items[self.len] = action;
+        self.len += 1;
+    }
+
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    pub fn as_slice(&self) -> &[Action] {
+        &self.items[..self.len]
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = Action> + '_ {
+        self.as_slice().iter().copied()
+    }
+}
+
+impl std::ops::Index<usize> for ActionList {
+    type Output = Action;
+
+    fn index(&self, index: usize) -> &Action {
+        &self.items[index]
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Phase {
     Attack,
