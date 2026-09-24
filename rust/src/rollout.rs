@@ -36,7 +36,7 @@ pub fn softmax_action(game: &Durak, rng: &mut SmallRng) -> Action {
         return actions[0];
     }
 
-    let weights = action_weights(&actions, game.trump);
+    let weights = action_weights(actions.as_slice(), game.trump);
     let total: f64 = weights.iter().sum();
     let target = rng.random::<f64>() * total;
     let mut running = 0.0;

@@ -120,16 +120,15 @@ impl Durak {
         }
     }
 
-    pub fn get_actions(&self) -> Vec<Action> {
+    pub fn get_actions(&self) -> ActionList {
+        let mut actions = ActionList::new();
         if self.phase == Phase::Over {
-            return Vec::new();
+            return actions;
         }
 
         if self.phase == Phase::Defend {
             let defender = 1 - self.attacker;
             let attack_card = self.table[self.table_len - 1].0;
-            let mut actions = Vec::new();
-
             for card in self.hands[defender].cards() {
                 if beats(attack_card, card, self.trump) {
                     actions.push(Action::Defend(card));
@@ -140,25 +139,23 @@ impl Durak {
         }
 
         if self.phase == Phase::Attack && self.table_len == 0 {
-            let mut actions = Vec::new();
             for card in self.hands[self.attacker].cards() {
                 actions.push(Action::Attack(card));
             }
             return actions;
         }
 
-        let mut actions = Vec::new();
         if self.table_len < self.max_attacks {
-            let mut table_ranks = Vec::new();
+            let mut table_ranks = [false; 9];
             for &(attack, defence) in &self.table[..self.table_len] {
-                table_ranks.push(rank(attack));
+                table_ranks[rank(attack) as usize] = true;
                 if let Some(card) = defence {
-                    table_ranks.push(rank(card));
+                    table_ranks[rank(card) as usize] = true;
                 }
             }
 
             for card in self.hands[self.attacker].cards() {
-                if table_ranks.contains(&rank(card)) {
+                if table_ranks[rank(card) as usize] {
                     actions.push(Action::Attack(card));
                 }
             }

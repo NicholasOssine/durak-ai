@@ -22,7 +22,7 @@ fn minimax(game: &Durak, mut alpha: i8, mut beta: i8, budget: &mut u32) -> Optio
 
     if game.current_player() == 0 {
         let mut value = i8::MIN;
-        for action in game.get_actions() {
+        for action in game.get_actions().iter() {
             let mut child = *game;
             child.apply(action);
             value = value.max(minimax(&child, alpha, beta, budget)?);
@@ -34,7 +34,7 @@ fn minimax(game: &Durak, mut alpha: i8, mut beta: i8, budget: &mut u32) -> Optio
         Some(value)
     } else {
         let mut value = i8::MAX;
-        for action in game.get_actions() {
+        for action in game.get_actions().iter() {
             let mut child = *game;
             child.apply(action);
             value = value.min(minimax(&child, alpha, beta, budget)?);
@@ -53,7 +53,7 @@ pub fn best_action(game: &Durak, nodes: u32) -> Option<Action> {
 
     if game.current_player() == 0 {
         let mut chosen_value = i8::MIN;
-        for action in game.get_actions() {
+        for action in game.get_actions().iter() {
             let mut child = *game;
             child.apply(action);
             let value = minimax(&child, chosen_value, i8::MAX, &mut budget)?;
@@ -64,7 +64,7 @@ pub fn best_action(game: &Durak, nodes: u32) -> Option<Action> {
         }
     } else {
         let mut chosen_value = i8::MAX;
-        for action in game.get_actions() {
+        for action in game.get_actions().iter() {
             let mut child = *game;
             child.apply(action);
             let value = minimax(&child, i8::MIN, chosen_value, &mut budget)?;

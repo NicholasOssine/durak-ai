@@ -179,12 +179,12 @@ fn backpropagate(tree: &mut [Node], start: usize, player_0_value: f64) {
     }
 }
 
-fn select(tree: &mut [Node], state: &mut Durak) -> (usize, Vec<Action>) {
+fn select(tree: &mut [Node], state: &mut Durak) -> (usize, crate::engine::ActionList) {
     let mut node = 0;
     let mut actions = state.get_actions();
 
-    while state.phase != Phase::Over && untried(&tree[node], &actions).is_empty() {
-        let (action, child) = uct_select(tree, node, &actions);
+    while state.phase != Phase::Over && untried(&tree[node], actions.as_slice()).is_empty() {
+        let (action, child) = uct_select(tree, node, actions.as_slice());
         state.apply(action);
         node = child;
         actions = state.get_actions();
@@ -213,7 +213,7 @@ fn iterate(tree: &mut Vec<Node>, game: &Durak, player: usize, rng: &mut SmallRng
     let (mut node, actions) = select(tree, &mut state);
 
     if state.phase != Phase::Over {
-        node = expand(tree, node, &mut state, &actions, rng);
+        node = expand(tree, node, &mut state, actions.as_slice(), rng);
     }
 
     let result = simulate(&mut state, rng);
