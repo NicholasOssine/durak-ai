@@ -109,20 +109,27 @@ impl Node {
     }
 }
 
-fn untried(node: &Node, actions: &[Action]) -> Vec<Action> {
-    let mut result = Vec::new();
+fn is_untried(node: &Node, action: Action) -> bool {
+    !node
+        .children
+        .iter()
+        .any(|(child_action, _)| *child_action == action)
+}
 
-    for &action in actions {
-        let tried = node
-            .children
-            .iter()
-            .any(|(child_action, _)| *child_action == action);
-        if !tried {
-            result.push(action);
-        }
-    }
+fn untried_count(node: &Node, actions: &[Action]) -> usize {
+    actions
+        .iter()
+        .filter(|action| is_untried(node, **action))
+        .count()
+}
 
-    result
+fn nth_untried(node: &Node, actions: &[Action], n: usize) -> Action {
+    actions
+        .iter()
+        .copied()
+        .filter(|action| is_untried(node, *action))
+        .nth(n)
+        .unwrap()
 }
 
 fn add_child(tree: &mut Vec<Node>, parent: usize, action: Action, player: usize) -> usize {
@@ -187,7 +194,7 @@ fn select(tree: &mut [Node], state: &mut Durak) -> (usize, crate::engine::Action
     let mut node = 0;
     let mut actions = state.get_actions();
 
-    while state.phase != Phase::Over && untried(&tree[node], actions.as_slice()).is_empty() {
+    while state.phase != Phase::Over && untried_count(&tree[node], actions.as_slice()) == 0 {
         let (action, child) = uct_select(tree, node, actions.as_slice());
         state.apply(action);
         node = child;
@@ -204,8 +211,8 @@ fn expand(
     actions: &[Action],
     rng: &mut SmallRng,
 ) -> usize {
-    let candidates = untried(&tree[node], actions);
-    let action = candidates[rng.random_range(0..candidates.len())];
+    let count = untried_count(&tree[node], actions);
+    let action = nth_untried(&tree[node], actions, rng.random_range(0..count));
     let player = state.current_player();
 
     state.apply(action);
