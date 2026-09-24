@@ -1,4 +1,4 @@
-use crate::cards::suit;
+use crate::cards::{DECK_SIZE, suit};
 use crate::endgame;
 use crate::engine::{Action, Durak, MAX_TALON, Phase};
 use crate::hand::Hand;
@@ -55,24 +55,28 @@ fn simulate(game: &mut Durak, rng: &mut SmallRng) -> f64 {
 fn determinize(game: &Durak, player: usize, rng: &mut SmallRng) -> Durak {
     let mut state = *game;
     let opponent = 1 - player;
-    let has_talon = game.talon_len > 0;
-    let mut unknown: Vec<_> = game.hidden_from(player).cards().collect();
+    let mut unknown = [0; DECK_SIZE];
+    let mut count = 0;
 
-    if has_talon {
-        let trump_index = unknown
-            .iter()
-            .position(|card| *card == game.trump_card)
-            .unwrap();
-        unknown.remove(trump_index);
+    for card in game.hidden_from(player).cards() {
+        if game.talon_len > 0 && card == game.trump_card {
+            continue;
+        }
+        unknown[count] = card;
+        count += 1;
     }
-    unknown.shuffle(rng);
+    unknown[..count].shuffle(rng);
 
     let opponent_size = game.hands[opponent].len();
-    state.hands[opponent] = Hand::from_cards(unknown[..opponent_size].to_vec());
+    let mut opponent_hand = Hand::new();
+    for &card in &unknown[..opponent_size] {
+        opponent_hand.add(card);
+    }
+    state.hands[opponent] = opponent_hand;
 
-    let rest = &unknown[opponent_size..];
+    let rest = &unknown[opponent_size..count];
     state.talon = [0; MAX_TALON];
-    if has_talon {
+    if game.talon_len > 0 {
         state.talon[0] = game.trump_card;
         state.talon[1..=rest.len()].copy_from_slice(rest);
         state.talon_len = rest.len() + 1;
