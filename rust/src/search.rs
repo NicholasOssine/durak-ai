@@ -250,6 +250,21 @@ fn search_tree(game: &Durak, player: usize, budget: Duration, rng: &mut SmallRng
     tree
 }
 
+fn root_visits(
+    game: &Durak,
+    player: usize,
+    budget: Duration,
+    rng: &mut SmallRng,
+) -> Vec<(Action, u32)> {
+    let tree = search_tree(game, player, budget, rng);
+    let mut visits = Vec::new();
+
+    for &(action, child) in &tree[0].children {
+        visits.push((action, tree[child].visits));
+    }
+    visits
+}
+
 pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Action {
     let player = game.current_player();
 
@@ -258,12 +273,11 @@ pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Acti
             return action;
         }
     }
-    let tree = search_tree(game, player, budget, rng);
-
-    let mut best = tree[0].children[0];
-    for &(action, child) in &tree[0].children {
-        if tree[child].visits > tree[best.1].visits {
-            best = (action, child);
+    let visits = root_visits(game, player, budget, rng);
+    let mut best = visits[0];
+    for &(action, count) in &visits {
+        if count > best.1 {
+            best = (action, count);
         }
     }
     best.0
