@@ -265,6 +265,19 @@ fn root_visits(
     visits
 }
 
+fn add_visits(totals: &mut Vec<(Action, u32)>, visits: &[(Action, u32)]) {
+    for &(action, count) in visits {
+        if let Some(total) = totals
+            .iter_mut()
+            .find(|(other_action, _)| *other_action == action)
+        {
+            total.1 += count;
+        } else {
+            totals.push((action, count));
+        }
+    }
+}
+
 pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Action {
     let player = game.current_player();
 
@@ -273,9 +286,11 @@ pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Acti
             return action;
         }
     }
-    let visits = root_visits(game, player, budget, rng);
-    let mut best = visits[0];
-    for &(action, count) in &visits {
+    let mut totals = Vec::new();
+    add_visits(&mut totals, &root_visits(game, player, budget, rng));
+
+    let mut best = totals[0];
+    for &(action, count) in &totals {
         if count > best.1 {
             best = (action, count);
         }
