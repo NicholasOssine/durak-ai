@@ -237,14 +237,7 @@ fn deduced(game: &Durak, player: usize) -> Durak {
     state
 }
 
-pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Action {
-    let player = game.current_player();
-
-    if game.talon_len == 0 {
-        if let Some(action) = endgame::best_action(&deduced(game, player), endgame::NODES) {
-            return action;
-        }
-    }
+fn search_tree(game: &Durak, player: usize, budget: Duration, rng: &mut SmallRng) -> Vec<Node> {
     let mut tree = vec![Node::new(None, None)];
     let start = Instant::now();
 
@@ -254,6 +247,18 @@ pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Acti
             break;
         }
     }
+    tree
+}
+
+pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Action {
+    let player = game.current_player();
+
+    if game.talon_len == 0 {
+        if let Some(action) = endgame::best_action(&deduced(game, player), endgame::NODES) {
+            return action;
+        }
+    }
+    let tree = search_tree(game, player, budget, rng);
 
     let mut best = tree[0].children[0];
     for &(action, child) in &tree[0].children {
