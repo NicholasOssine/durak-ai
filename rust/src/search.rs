@@ -7,6 +7,7 @@ use rand::RngExt;
 use rand::SeedableRng;
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
+use std::thread;
 use std::time::{Duration, Instant};
 
 const ROLLOUT_DEPTH: usize = 24;
@@ -14,7 +15,7 @@ const HAND_WEIGHT: f64 = 1.0;
 const TRUMP_WEIGHT: f64 = 0.9;
 const VALUE_SCALE: f64 = 3.0;
 const EXPLORATION: f64 = 0.7;
-pub const TREES: usize = 4;
+pub const THREADS: usize = 4;
 
 fn trumps(game: &Durak, player: usize) -> usize {
     game.hands[player]
@@ -288,16 +289,27 @@ pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Acti
             return action;
         }
     }
-    let mut totals = Vec::new();
-    let tree_budget = budget / TREES as u32;
-    let seeds: [u64; TREES] = std::array::from_fn(|_| rng.random());
+    let seeds: [u64; THREADS] = std::array::from_fn(|_| rng.random());
+    let trees = thread::scope(|scope| {
+        let mut searches = Vec::new();
 
-    for seed in seeds {
-        let mut tree_rng = SmallRng::seed_from_u64(seed);
-        add_visits(
-            &mut totals,
-            &root_visits(game, player, tree_budget, &mut tree_rng),
-        );
+        for seed in seeds {
+            searches.push(scope.spawn(move || {
+                let mut tree_rng = SmallRng::seed_from_u64(seed);
+                root_visits(game, player, budget, &mut tree_rng)
+            }));
+        }
+
+        let mut trees = Vec::new();
+        for search in searches {
+            trees.push(search.join().unwrap());
+        }
+        trees
+    });
+
+    let mut totals = Vec::new();
+    for visits in &trees {
+        add_visits(&mut totals, visits);
     }
 
     let mut best = totals[0];
