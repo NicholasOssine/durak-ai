@@ -13,6 +13,7 @@ const HAND_WEIGHT: f64 = 1.0;
 const TRUMP_WEIGHT: f64 = 0.9;
 const VALUE_SCALE: f64 = 3.0;
 const EXPLORATION: f64 = 0.7;
+pub const TREES: usize = 4;
 
 fn trumps(game: &Durak, player: usize) -> usize {
     game.hands[player]
@@ -287,7 +288,10 @@ pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Acti
         }
     }
     let mut totals = Vec::new();
-    add_visits(&mut totals, &root_visits(game, player, budget, rng));
+    let tree_budget = budget / TREES as u32;
+    for _ in 0..TREES {
+        add_visits(&mut totals, &root_visits(game, player, tree_budget, rng));
+    }
 
     let mut best = totals[0];
     for &(action, count) in &totals {
