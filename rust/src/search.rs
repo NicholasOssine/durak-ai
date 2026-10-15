@@ -4,6 +4,7 @@ use crate::engine::{Action, Durak, MAX_TALON, Phase};
 use crate::hand::Hand;
 use crate::rollout::softmax_action;
 use rand::RngExt;
+use rand::SeedableRng;
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
 use std::time::{Duration, Instant};
@@ -289,8 +290,14 @@ pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Acti
     }
     let mut totals = Vec::new();
     let tree_budget = budget / TREES as u32;
-    for _ in 0..TREES {
-        add_visits(&mut totals, &root_visits(game, player, tree_budget, rng));
+    let seeds: [u64; TREES] = std::array::from_fn(|_| rng.random());
+
+    for seed in seeds {
+        let mut tree_rng = SmallRng::seed_from_u64(seed);
+        add_visits(
+            &mut totals,
+            &root_visits(game, player, tree_budget, &mut tree_rng),
+        );
     }
 
     let mut best = totals[0];
