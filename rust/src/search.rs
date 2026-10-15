@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 const ROLLOUT_DEPTH: usize = 24;
 const HAND_WEIGHT: f64 = 1.0;
 const TRUMP_WEIGHT: f64 = 0.9;
-const VALUE_SCALE: f64 = 3.0;
+const VALUE_SCALE: f64 = 1.0;
 const EXPLORATION: f64 = 0.7;
 pub const THREADS: usize = 4;
 
