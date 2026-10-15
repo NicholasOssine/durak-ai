@@ -1,4 +1,5 @@
-use crate::engine::{Action, Durak, Phase};
+use crate::engine::{Action, Durak, MAX_TABLE, Phase, Table};
+use crate::hand::Hand;
 
 pub const NODES: u32 = 120_000;
 
@@ -7,6 +8,34 @@ fn utility(game: &Durak) -> i8 {
         None => 0,
         Some(1) => 1,
         Some(_) => -1,
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct StateKey {
+    hands: [Hand; 2],
+    table: Table,
+    table_len: usize,
+    trump: u8,
+    attacker: usize,
+    phase: Phase,
+    max_attacks: usize,
+}
+
+impl StateKey {
+    fn new(game: &Durak) -> StateKey {
+        let mut table = [(0, None); MAX_TABLE];
+        table[..game.table_len].copy_from_slice(&game.table[..game.table_len]);
+
+        StateKey {
+            hands: game.hands,
+            table,
+            table_len: game.table_len,
+            trump: game.trump,
+            attacker: game.attacker,
+            phase: game.phase,
+            max_attacks: game.max_attacks,
+        }
     }
 }
 
