@@ -66,8 +66,14 @@ impl Solver {
         let original_alpha = alpha;
         let original_beta = beta;
         let key = StateKey::new(game);
-        if let Some((value, Bound::Exact)) = self.seen.get(&key) {
-            return Some(*value);
+        if let Some(&(value, bound)) = self.seen.get(&key) {
+            match bound {
+                Bound::Exact => return Some(value),
+                Bound::Lower if value >= beta => return Some(value),
+                Bound::Upper if value <= alpha => return Some(value),
+                Bound::Lower => alpha = alpha.max(value),
+                Bound::Upper => beta = beta.min(value),
+            }
         }
 
         let value = if game.current_player() == 0 {
