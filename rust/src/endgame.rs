@@ -4,13 +4,6 @@ use std::collections::HashMap;
 
 pub const NODES: u32 = 120_000;
 
-#[derive(Clone, Copy)]
-enum Bound {
-    Exact,
-    Lower,
-    Upper,
-}
-
 fn utility(game: &Durak) -> i8 {
     match game.durak {
         None => 0,
@@ -49,7 +42,7 @@ impl StateKey {
 
 struct Solver {
     nodes_left: u32,
-    seen: HashMap<StateKey, (i8, Bound)>,
+    seen: HashMap<StateKey, i8>,
 }
 
 impl Solver {
@@ -66,14 +59,8 @@ impl Solver {
         let original_alpha = alpha;
         let original_beta = beta;
         let key = StateKey::new(game);
-        if let Some(&(value, bound)) = self.seen.get(&key) {
-            match bound {
-                Bound::Exact => return Some(value),
-                Bound::Lower if value >= beta => return Some(value),
-                Bound::Upper if value <= alpha => return Some(value),
-                Bound::Lower => alpha = alpha.max(value),
-                Bound::Upper => beta = beta.min(value),
-            }
+        if let Some(value) = self.seen.get(&key) {
+            return Some(*value);
         }
 
         let value = if game.current_player() == 0 {
@@ -102,14 +89,9 @@ impl Solver {
             value
         };
 
-        let bound = if value <= original_alpha {
-            Bound::Upper
-        } else if value >= original_beta {
-            Bound::Lower
-        } else {
-            Bound::Exact
-        };
-        self.seen.insert(key, (value, bound));
+        if value > original_alpha && value < original_beta {
+            self.seen.insert(key, value);
+        }
         Some(value)
     }
 }
