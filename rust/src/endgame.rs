@@ -1,5 +1,6 @@
 use crate::engine::{Action, Durak, MAX_TABLE, Phase, Table};
 use crate::hand::Hand;
+use std::collections::HashMap;
 
 pub const NODES: u32 = 120_000;
 
@@ -41,6 +42,7 @@ impl StateKey {
 
 struct Solver {
     nodes_left: u32,
+    seen: HashMap<StateKey, i8>,
 }
 
 impl Solver {
@@ -54,7 +56,14 @@ impl Solver {
             return Some(utility(game));
         }
 
-        if game.current_player() == 0 {
+        let original_alpha = alpha;
+        let original_beta = beta;
+        let key = StateKey::new(game);
+        if let Some(value) = self.seen.get(&key) {
+            return Some(*value);
+        }
+
+        let value = if game.current_player() == 0 {
             let mut value = i8::MIN;
             for action in game.get_actions().iter() {
                 let mut child = *game;
@@ -65,7 +74,7 @@ impl Solver {
                     break;
                 }
             }
-            Some(value)
+            value
         } else {
             let mut value = i8::MAX;
             for action in game.get_actions().iter() {
@@ -77,13 +86,21 @@ impl Solver {
                     break;
                 }
             }
-            Some(value)
+            value
+        };
+
+        if value > original_alpha && value < original_beta {
+            self.seen.insert(key, value);
         }
+        Some(value)
     }
 }
 
 pub fn best_action(game: &Durak, nodes: u32) -> Option<Action> {
-    let mut solver = Solver { nodes_left: nodes };
+    let mut solver = Solver {
+        nodes_left: nodes,
+        seen: HashMap::new(),
+    };
     let mut chosen_action = None;
 
     if game.current_player() == 0 {
