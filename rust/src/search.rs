@@ -4,11 +4,9 @@ use crate::engine::{Action, Durak, MAX_TALON, Phase};
 use crate::hand::Hand;
 use crate::rollout::softmax_action;
 use rand::RngExt;
-use rand::SeedableRng;
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
 use std::sync::Mutex;
-use std::thread;
 use std::time::{Duration, Instant};
 
 const ROLLOUT_DEPTH: usize = 24;
@@ -298,31 +296,9 @@ pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Acti
             return action;
         }
     }
-    let seeds: [u64; THREADS] = std::array::from_fn(|_| rng.random());
-    let trees = thread::scope(|scope| {
-        let mut searches = Vec::new();
-
-        for seed in seeds {
-            searches.push(scope.spawn(move || {
-                let mut tree_rng = SmallRng::seed_from_u64(seed);
-                root_visits(game, player, budget, &mut tree_rng)
-            }));
-        }
-
-        let mut trees = Vec::new();
-        for search in searches {
-            trees.push(search.join().unwrap());
-        }
-        trees
-    });
-
-    let mut totals = Vec::new();
-    for visits in &trees {
-        add_visits(&mut totals, visits);
-    }
-
-    let mut best = totals[0];
-    for &(action, count) in &totals {
+    let visits = root_visits(game, player, budget, rng);
+    let mut best = visits[0];
+    for &(action, count) in &visits {
         if count > best.1 {
             best = (action, count);
         }
