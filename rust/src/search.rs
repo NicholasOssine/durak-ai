@@ -7,6 +7,7 @@ use rand::RngExt;
 use rand::SeedableRng;
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
+use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -225,16 +226,21 @@ fn expand(
     child
 }
 
-fn iterate(tree: &mut Vec<Node>, game: &Durak, player: usize, rng: &mut SmallRng) {
+fn iterate(tree: &Mutex<Vec<Node>>, game: &Durak, player: usize, rng: &mut SmallRng) {
     let mut state = determinize(game, player, rng);
-    let (mut node, actions) = select(tree, &mut state);
+    let node = {
+        let mut tree = tree.lock().unwrap();
+        let (node, actions) = select(&mut tree, &mut state);
 
-    if state.phase != Phase::Over {
-        node = expand(tree, node, &mut state, actions.as_slice(), rng);
-    }
+        if state.phase == Phase::Over {
+            node
+        } else {
+            expand(&mut tree, node, &mut state, actions.as_slice(), rng)
+        }
+    };
 
     let result = simulate(&mut state, rng);
-    backpropagate(tree, node, result);
+    backpropagate(&mut tree.lock().unwrap(), node, result);
 }
 
 fn deduced(game: &Durak, player: usize) -> Durak {
@@ -244,16 +250,16 @@ fn deduced(game: &Durak, player: usize) -> Durak {
 }
 
 fn search_tree(game: &Durak, player: usize, budget: Duration, rng: &mut SmallRng) -> Vec<Node> {
-    let mut tree = vec![Node::new(None, None)];
+    let tree = Mutex::new(vec![Node::new(None, None)]);
     let start = Instant::now();
 
     loop {
-        iterate(&mut tree, game, player, rng);
+        iterate(&tree, game, player, rng);
         if start.elapsed() >= budget {
             break;
         }
     }
-    tree
+    tree.into_inner().unwrap()
 }
 
 fn root_visits(
