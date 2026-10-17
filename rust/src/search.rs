@@ -14,6 +14,7 @@ const HAND_WEIGHT: f64 = 1.0;
 const TRUMP_WEIGHT: f64 = 0.9;
 const VALUE_SCALE: f64 = 1.0;
 const EXPLORATION: f64 = 0.7;
+pub const THREADS: usize = 4;
 
 fn trumps(game: &Durak, player: usize) -> usize {
     game.hands[player]
