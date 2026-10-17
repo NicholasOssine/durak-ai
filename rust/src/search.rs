@@ -14,7 +14,6 @@ const HAND_WEIGHT: f64 = 1.0;
 const TRUMP_WEIGHT: f64 = 0.9;
 const VALUE_SCALE: f64 = 1.0;
 const EXPLORATION: f64 = 0.7;
-pub const THREADS: usize = 4;
 
 fn trumps(game: &Durak, player: usize) -> usize {
     game.hands[player]
@@ -273,19 +272,6 @@ fn root_visits(
         visits.push((action, tree[child].visits));
     }
     visits
-}
-
-fn add_visits(totals: &mut Vec<(Action, u32)>, visits: &[(Action, u32)]) {
-    for &(action, count) in visits {
-        if let Some(total) = totals
-            .iter_mut()
-            .find(|(other_action, _)| *other_action == action)
-        {
-            total.1 += count;
-        } else {
-            totals.push((action, count));
-        }
-    }
 }
 
 pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Action {
