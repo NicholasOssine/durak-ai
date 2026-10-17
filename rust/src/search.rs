@@ -4,9 +4,11 @@ use crate::engine::{Action, Durak, MAX_TALON, Phase};
 use crate::hand::Hand;
 use crate::rollout::softmax_action;
 use rand::RngExt;
+use rand::SeedableRng;
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
 use std::sync::Mutex;
+use std::thread;
 use std::time::{Duration, Instant};
 
 const ROLLOUT_DEPTH: usize = 24;
@@ -249,14 +251,24 @@ fn deduced(game: &Durak, player: usize) -> Durak {
 
 fn search_tree(game: &Durak, player: usize, budget: Duration, rng: &mut SmallRng) -> Vec<Node> {
     let tree = Mutex::new(vec![Node::new(None, None)]);
-    let start = Instant::now();
+    let seeds: [u64; THREADS] = std::array::from_fn(|_| rng.random());
 
-    loop {
-        iterate(&tree, game, player, rng);
-        if start.elapsed() >= budget {
-            break;
+    thread::scope(|scope| {
+        for seed in seeds {
+            let tree = &tree;
+            scope.spawn(move || {
+                let mut thread_rng = SmallRng::seed_from_u64(seed);
+                let start = Instant::now();
+
+                loop {
+                    iterate(tree, game, player, &mut thread_rng);
+                    if start.elapsed() >= budget {
+                        break;
+                    }
+                }
+            });
         }
-    }
+    });
     tree.into_inner().unwrap()
 }
 
