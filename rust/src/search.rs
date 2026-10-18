@@ -158,31 +158,22 @@ fn child_of(node: &Node, action: Action) -> usize {
 }
 
 fn uct_select(tree: &mut [Node], node: usize, actions: &[Action]) -> (Action, usize) {
-    let mut legal = Vec::new();
-
     for &action in actions {
-        for &(child_action, child) in &tree[node].children {
-            if child_action == action {
-                legal.push((action, child));
-                break;
-            }
-        }
-    }
-
-    for &(_, child) in &legal {
+        let child = child_of(&tree[node], action);
         tree[child].available += 1;
     }
 
-    let mut best = legal[0];
+    let mut best = None;
     let mut best_score = f64::NEG_INFINITY;
-    for &(action, child) in &legal {
+    for &action in actions {
+        let child = child_of(&tree[node], action);
         let score = uct_score(&tree[child]);
         if score > best_score {
-            best = (action, child);
+            best = Some((action, child));
             best_score = score;
         }
     }
-    best
+    best.unwrap()
 }
 
 fn backpropagate(tree: &mut [Node], start: usize, player_0_value: f64) {
