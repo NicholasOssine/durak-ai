@@ -1,3 +1,4 @@
+mod beliefs;
 mod cards;
 mod endgame;
 mod engine;
