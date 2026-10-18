@@ -6,6 +6,18 @@ pub struct Beliefs {
 }
 
 impl Beliefs {
+    pub fn update(&mut self, game: &Durak, player: usize) {
+        let hidden_cards = game.hidden_from(player);
+        let mut known_cards = Hand::new();
+
+        for card in self.known_cards.cards() {
+            if hidden_cards.contains(card) {
+                known_cards.add(card);
+            }
+        }
+        self.known_cards = known_cards;
+    }
+
     pub fn record_take(&mut self, game: &Durak, action: Action) {
         if action != Action::End || game.phase != Phase::Taking {
             return;
