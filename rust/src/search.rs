@@ -149,6 +149,14 @@ fn uct_score(node: &Node) -> f64 {
     exploitation + exploration
 }
 
+fn child_of(node: &Node, action: Action) -> usize {
+    node.children
+        .iter()
+        .find(|(child_action, _)| *child_action == action)
+        .unwrap()
+        .1
+}
+
 fn uct_select(tree: &mut [Node], node: usize, actions: &[Action]) -> (Action, usize) {
     let mut legal = Vec::new();
 
