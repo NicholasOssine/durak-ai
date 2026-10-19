@@ -115,5 +115,7 @@ pub fn respond(line: &str, rng: &mut SmallRng, beliefs: &mut Beliefs) -> String 
         beliefs.known_cards,
         rng,
     );
+    beliefs.record_take(&game, action);
+
     format_action(action)
 }
