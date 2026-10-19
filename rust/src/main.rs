@@ -7,11 +7,13 @@ mod protocol;
 mod rollout;
 mod search;
 
+use beliefs::Beliefs;
 use rand::rngs::SmallRng;
 use std::io::{self, BufRead, Write};
 
 fn main() {
     let mut rng = rand::make_rng::<SmallRng>();
+    let mut beliefs = Beliefs::default();
     let stdin = io::stdin();
     let mut stdout = io::stdout();
 
@@ -24,7 +26,12 @@ fn main() {
             break;
         }
 
-        writeln!(stdout, "{}", protocol::respond(&line, &mut rng)).unwrap();
+        writeln!(
+            stdout,
+            "{}",
+            protocol::respond(&line, &mut rng, &mut beliefs)
+        )
+        .unwrap();
         stdout.flush().unwrap();
     }
 }
