@@ -1,4 +1,4 @@
-use crate::engine::{Action, Durak, Phase};
+use crate::engine::{Action, Durak, MAX_TALON, Phase};
 use crate::hand::Hand;
 
 pub struct Beliefs {
@@ -7,6 +7,10 @@ pub struct Beliefs {
 
 impl Beliefs {
     pub fn update(&mut self, game: &Durak, player: usize) {
+        if game.talon_len == MAX_TALON {
+            self.known_cards = Hand::new();
+        }
+
         let hidden_cards = game.hidden_from(player);
         let mut known_cards = Hand::new();
 
