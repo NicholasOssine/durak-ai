@@ -235,8 +235,14 @@ fn expand(
     child
 }
 
-fn iterate(tree: &Mutex<Vec<Node>>, game: &Durak, player: usize, rng: &mut SmallRng) {
-    let mut state = determinize(game, player, Hand::new(), rng);
+fn iterate(
+    tree: &Mutex<Vec<Node>>,
+    game: &Durak,
+    player: usize,
+    known_cards: Hand,
+    rng: &mut SmallRng,
+) {
+    let mut state = determinize(game, player, known_cards, rng);
     let node = {
         let mut tree = tree.lock().unwrap();
         let (node, actions) = select(&mut tree, &mut state);
@@ -258,7 +264,13 @@ fn deduced(game: &Durak, player: usize) -> Durak {
     state
 }
 
-fn search_tree(game: &Durak, player: usize, budget: Duration, rng: &mut SmallRng) -> Vec<Node> {
+fn search_tree(
+    game: &Durak,
+    player: usize,
+    budget: Duration,
+    known_cards: Hand,
+    rng: &mut SmallRng,
+) -> Vec<Node> {
     let tree = Mutex::new(vec![Node::new(None, None)]);
     let seeds: [u64; THREADS] = std::array::from_fn(|_| rng.random());
 
@@ -270,7 +282,7 @@ fn search_tree(game: &Durak, player: usize, budget: Duration, rng: &mut SmallRng
                 let start = Instant::now();
 
                 loop {
-                    iterate(tree, game, player, &mut thread_rng);
+                    iterate(tree, game, player, known_cards, &mut thread_rng);
                     if start.elapsed() >= budget {
                         break;
                     }
@@ -285,9 +297,10 @@ fn root_visits(
     game: &Durak,
     player: usize,
     budget: Duration,
+    known_cards: Hand,
     rng: &mut SmallRng,
 ) -> Vec<(Action, u32)> {
-    let tree = search_tree(game, player, budget, rng);
+    let tree = search_tree(game, player, budget, known_cards, rng);
     let mut visits = Vec::new();
 
     for &(action, child) in &tree[0].children {
@@ -296,7 +309,12 @@ fn root_visits(
     visits
 }
 
-pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Action {
+pub fn ismcts_action(
+    game: &Durak,
+    budget: Duration,
+    known_cards: Hand,
+    rng: &mut SmallRng,
+) -> Action {
     let player = game.current_player();
 
     if game.talon_len == 0 {
@@ -304,7 +322,7 @@ pub fn ismcts_action(game: &Durak, budget: Duration, rng: &mut SmallRng) -> Acti
             return action;
         }
     }
-    let visits = root_visits(game, player, budget, rng);
+    let visits = root_visits(game, player, budget, known_cards, rng);
     let mut best = visits[0];
     for &(action, count) in &visits {
         if count > best.1 {

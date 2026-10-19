@@ -106,6 +106,6 @@ pub fn respond(line: &str, rng: &mut SmallRng) -> String {
         return "error no legal actions".to_string();
     }
 
-    let action = search::ismcts_action(&game, Duration::from_millis(millis), rng);
+    let action = search::ismcts_action(&game, Duration::from_millis(millis), Hand::new(), rng);
     format_action(action)
 }
