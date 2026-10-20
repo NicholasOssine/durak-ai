@@ -129,25 +129,32 @@ impl Node {
     }
 }
 
-fn is_untried(node: &Node, action: Action) -> bool {
-    !node
-        .children
-        .iter()
-        .any(|(child_action, _)| *child_action == action)
+fn children(tree: &[Node], node: usize) -> impl Iterator<Item = usize> + '_ {
+    let mut next = tree[node].first_child;
+
+    std::iter::from_fn(move || {
+        let child = next?;
+        next = tree[child].next_sibling;
+        Some(child)
+    })
 }
 
-fn untried_count(node: &Node, actions: &[Action]) -> usize {
+fn is_untried(tree: &[Node], node: usize, action: Action) -> bool {
+    !children(tree, node).any(|child| tree[child].action == Some(action))
+}
+
+fn untried_count(tree: &[Node], node: usize, actions: &[Action]) -> usize {
     actions
         .iter()
-        .filter(|action| is_untried(node, **action))
+        .filter(|action| is_untried(tree, node, **action))
         .count()
 }
 
-fn nth_untried(node: &Node, actions: &[Action], n: usize) -> Action {
+fn nth_untried(tree: &[Node], node: usize, actions: &[Action], n: usize) -> Action {
     actions
         .iter()
         .copied()
-        .filter(|action| is_untried(node, *action))
+        .filter(|action| is_untried(tree, node, *action))
         .nth(n)
         .unwrap()
 }
@@ -167,24 +174,22 @@ fn uct_score(node: &Node) -> f64 {
     exploitation + exploration
 }
 
-fn child_of(node: &Node, action: Action) -> usize {
-    node.children
-        .iter()
-        .find(|(child_action, _)| *child_action == action)
+fn child_of(tree: &[Node], node: usize, action: Action) -> usize {
+    children(tree, node)
+        .find(|child| tree[*child].action == Some(action))
         .unwrap()
-        .1
 }
 
 fn uct_select(tree: &mut [Node], node: usize, actions: &[Action]) -> (Action, usize) {
     for &action in actions {
-        let child = child_of(&tree[node], action);
+        let child = child_of(tree, node, action);
         tree[child].available += 1;
     }
 
     let mut best = None;
     let mut best_score = f64::NEG_INFINITY;
     for &action in actions {
-        let child = child_of(&tree[node], action);
+        let child = child_of(tree, node, action);
         let score = uct_score(&tree[child]);
         if score > best_score {
             best = Some((action, child));
@@ -215,7 +220,7 @@ fn select(tree: &mut [Node], state: &mut Durak) -> (usize, crate::engine::Action
     let mut actions = state.get_actions();
     tree[node].visits += 1;
 
-    while state.phase != Phase::Over && untried_count(&tree[node], actions.as_slice()) == 0 {
+    while state.phase != Phase::Over && untried_count(tree, node, actions.as_slice()) == 0 {
         let (action, child) = uct_select(tree, node, actions.as_slice());
         state.apply(action);
         node = child;
@@ -233,8 +238,8 @@ fn expand(
     actions: &[Action],
     rng: &mut SmallRng,
 ) -> usize {
-    let count = untried_count(&tree[node], actions);
-    let action = nth_untried(&tree[node], actions, rng.random_range(0..count));
+    let count = untried_count(tree, node, actions);
+    let action = nth_untried(tree, node, actions, rng.random_range(0..count));
     let player = state.current_player();
 
     state.apply(action);
