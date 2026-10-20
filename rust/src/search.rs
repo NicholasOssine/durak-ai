@@ -106,7 +106,6 @@ struct Node {
     action: Option<Action>,
     first_child: Option<usize>,
     next_sibling: Option<usize>,
-    children: Vec<(Action, usize)>,
     player: Option<usize>,
     visits: u32,
     wins: f64,
@@ -120,7 +119,6 @@ impl Node {
             action,
             first_child: None,
             next_sibling: None,
-            children: Vec::new(),
             player,
             visits: 0,
             wins: 0.0,
@@ -164,7 +162,6 @@ fn add_child(tree: &mut Vec<Node>, parent: usize, action: Action, player: usize)
     tree.push(Node::new(Some(parent), Some(action), Some(player)));
     tree[child].next_sibling = tree[parent].first_child;
     tree[parent].first_child = Some(child);
-    tree[parent].children.push((action, child));
     child
 }
 
