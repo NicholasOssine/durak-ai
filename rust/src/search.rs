@@ -316,8 +316,8 @@ fn root_visits(
     let tree = search_tree(game, player, budget, known_cards, rng);
     let mut visits = Vec::new();
 
-    for &(action, child) in &tree[0].children {
-        visits.push((action, tree[child].visits));
+    for child in children(&tree, 0) {
+        visits.push((tree[child].action.unwrap(), tree[child].visits));
     }
     visits
 }
