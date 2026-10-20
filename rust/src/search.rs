@@ -8,6 +8,7 @@ use rand::SeedableRng;
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -107,9 +108,9 @@ struct Node {
     first_child: Option<usize>,
     next_sibling: Option<usize>,
     player: Option<usize>,
-    visits: u32,
-    wins: f64,
-    available: u32,
+    visits: AtomicU32,
+    wins: AtomicU64,
+    available: AtomicU32,
 }
 
 impl Node {
@@ -120,9 +121,28 @@ impl Node {
             first_child: None,
             next_sibling: None,
             player,
-            visits: 0,
-            wins: 0.0,
-            available: 0,
+            visits: AtomicU32::new(0),
+            wins: AtomicU64::new(0.0f64.to_bits()),
+            available: AtomicU32::new(0),
+        }
+    }
+
+    fn visit(&self) {
+        self.visits.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn add_win(&self, value: f64) {
+        let mut old = self.wins.load(Ordering::Relaxed);
+
+        loop {
+            let new = (f64::from_bits(old) + value).to_bits();
+            match self
+                .wins
+                .compare_exchange_weak(old, new, Ordering::Relaxed, Ordering::Relaxed)
+            {
+                Ok(_) => break,
+                Err(value) => old = value,
+            }
         }
     }
 }
@@ -166,8 +186,11 @@ fn add_child(tree: &mut Vec<Node>, parent: usize, action: Action, player: usize)
 }
 
 fn uct_score(node: &Node) -> f64 {
-    let exploitation = node.wins / node.visits as f64;
-    let exploration = EXPLORATION * ((node.available as f64).ln() / node.visits as f64).sqrt();
+    let visits = node.visits.load(Ordering::Relaxed) as f64;
+    let wins = f64::from_bits(node.wins.load(Ordering::Relaxed));
+    let available = node.available.load(Ordering::Relaxed) as f64;
+    let exploitation = wins / visits;
+    let exploration = EXPLORATION * (available.ln() / visits).sqrt();
     exploitation + exploration
 }
 
@@ -180,7 +203,7 @@ fn child_of(tree: &[Node], node: usize, action: Action) -> usize {
 fn uct_select(tree: &mut [Node], node: usize, actions: &[Action]) -> (Action, usize) {
     for &action in actions {
         let child = child_of(tree, node, action);
-        tree[child].available += 1;
+        tree[child].available.fetch_add(1, Ordering::Relaxed);
     }
 
     let mut best = None;
@@ -200,12 +223,12 @@ fn backpropagate(tree: &mut [Node], start: usize, player_0_value: f64) {
     let mut current = Some(start);
 
     while let Some(index) = current {
-        let node = &mut tree[index];
+        let node = &tree[index];
         if let Some(player) = node.player {
             if player == 0 {
-                node.wins += player_0_value;
+                node.add_win(player_0_value);
             } else {
-                node.wins += 1.0 - player_0_value;
+                node.add_win(1.0 - player_0_value);
             }
         }
         current = node.parent;
@@ -215,13 +238,13 @@ fn backpropagate(tree: &mut [Node], start: usize, player_0_value: f64) {
 fn select(tree: &mut [Node], state: &mut Durak) -> (usize, crate::engine::ActionList) {
     let mut node = 0;
     let mut actions = state.get_actions();
-    tree[node].visits += 1;
+    tree[node].visit();
 
     while state.phase != Phase::Over && untried_count(tree, node, actions.as_slice()) == 0 {
         let (action, child) = uct_select(tree, node, actions.as_slice());
         state.apply(action);
         node = child;
-        tree[node].visits += 1;
+        tree[node].visit();
         actions = state.get_actions();
     }
 
@@ -241,7 +264,7 @@ fn expand(
 
     state.apply(action);
     let child = add_child(tree, node, action, player);
-    tree[child].visits += 1;
+    tree[child].visit();
     child
 }
 
@@ -314,7 +337,10 @@ fn root_visits(
     let mut visits = Vec::new();
 
     for child in children(&tree, 0) {
-        visits.push((tree[child].action.unwrap(), tree[child].visits));
+        visits.push((
+            tree[child].action.unwrap(),
+            tree[child].visits.load(Ordering::Relaxed),
+        ));
     }
     visits
 }
