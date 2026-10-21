@@ -200,7 +200,7 @@ fn child_of(tree: &[Node], node: usize, action: Action) -> usize {
         .unwrap()
 }
 
-fn uct_select(tree: &mut [Node], node: usize, actions: &[Action]) -> (Action, usize) {
+fn uct_select(tree: &[Node], node: usize, actions: &[Action]) -> (Action, usize) {
     for &action in actions {
         let child = child_of(tree, node, action);
         tree[child].available.fetch_add(1, Ordering::Relaxed);
@@ -219,7 +219,7 @@ fn uct_select(tree: &mut [Node], node: usize, actions: &[Action]) -> (Action, us
     best.unwrap()
 }
 
-fn backpropagate(tree: &mut [Node], start: usize, player_0_value: f64) {
+fn backpropagate(tree: &[Node], start: usize, player_0_value: f64) {
     let mut current = Some(start);
 
     while let Some(index) = current {
@@ -235,7 +235,7 @@ fn backpropagate(tree: &mut [Node], start: usize, player_0_value: f64) {
     }
 }
 
-fn select(tree: &mut [Node], state: &mut Durak) -> (usize, crate::engine::ActionList) {
+fn select(tree: &[Node], state: &mut Durak) -> (usize, crate::engine::ActionList) {
     let mut node = 0;
     let mut actions = state.get_actions();
     tree[node].visit();
@@ -278,7 +278,7 @@ fn iterate(
     let mut state = determinize(game, player, known_cards, rng);
     let node = {
         let mut tree = tree.lock().unwrap();
-        let (node, actions) = select(&mut tree, &mut state);
+        let (node, actions) = select(&tree, &mut state);
 
         if state.phase == Phase::Over {
             node
@@ -288,7 +288,7 @@ fn iterate(
     };
 
     let result = simulate(&mut state, rng);
-    backpropagate(&mut tree.lock().unwrap(), node, result);
+    backpropagate(&tree.lock().unwrap(), node, result);
 }
 
 fn deduced(game: &Durak, player: usize) -> Durak {
