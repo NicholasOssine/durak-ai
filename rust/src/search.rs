@@ -259,6 +259,10 @@ fn expand(
     rng: &mut SmallRng,
 ) -> usize {
     let count = untried_count(tree, node, actions);
+    if count == 0 {
+        return node;
+    }
+
     let action = nth_untried(tree, node, actions, rng.random_range(0..count));
     let player = state.current_player();
 
