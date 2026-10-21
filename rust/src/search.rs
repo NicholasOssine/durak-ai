@@ -280,15 +280,16 @@ fn iterate(
     rng: &mut SmallRng,
 ) {
     let mut state = determinize(game, player, known_cards, rng);
-    let node = {
-        let mut tree = tree.write().unwrap();
-        let (node, actions) = select(&tree, &mut state);
+    let (node, actions) = {
+        let tree = tree.read().unwrap();
+        select(&tree, &mut state)
+    };
 
-        if state.phase == Phase::Over {
-            node
-        } else {
-            expand(&mut tree, node, &mut state, actions.as_slice(), rng)
-        }
+    let node = if state.phase == Phase::Over {
+        node
+    } else {
+        let mut tree = tree.write().unwrap();
+        expand(&mut tree, node, &mut state, actions.as_slice(), rng)
     };
 
     let result = simulate(&mut state, rng);
