@@ -7,7 +7,7 @@ use rand::RngExt;
 use rand::SeedableRng;
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
-use std::sync::Mutex;
+use std::sync::RwLock;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -269,7 +269,7 @@ fn expand(
 }
 
 fn iterate(
-    tree: &Mutex<Vec<Node>>,
+    tree: &RwLock<Vec<Node>>,
     game: &Durak,
     player: usize,
     known_cards: Hand,
@@ -277,7 +277,7 @@ fn iterate(
 ) {
     let mut state = determinize(game, player, known_cards, rng);
     let node = {
-        let mut tree = tree.lock().unwrap();
+        let mut tree = tree.write().unwrap();
         let (node, actions) = select(&tree, &mut state);
 
         if state.phase == Phase::Over {
@@ -288,7 +288,7 @@ fn iterate(
     };
 
     let result = simulate(&mut state, rng);
-    backpropagate(&tree.lock().unwrap(), node, result);
+    backpropagate(&tree.read().unwrap(), node, result);
 }
 
 fn deduced(game: &Durak, player: usize) -> Durak {
@@ -304,7 +304,7 @@ fn search_tree(
     known_cards: Hand,
     rng: &mut SmallRng,
 ) -> Vec<Node> {
-    let tree = Mutex::new(vec![Node::new(None, None, None)]);
+    let tree = RwLock::new(vec![Node::new(None, None, None)]);
     let seeds: [u64; THREADS] = std::array::from_fn(|_| rng.random());
 
     thread::scope(|scope| {
