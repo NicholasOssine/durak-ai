@@ -3,6 +3,7 @@ mod cards;
 mod endgame;
 mod engine;
 mod hand;
+mod pool;
 mod protocol;
 mod rollout;
 mod search;
