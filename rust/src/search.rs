@@ -7,8 +7,8 @@ use rand::RngExt;
 use rand::SeedableRng;
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
-use std::sync::RwLock;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, RwLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -308,19 +308,19 @@ fn search_tree(
     budget: Duration,
     known_cards: Hand,
     rng: &mut SmallRng,
-) -> Vec<Node> {
-    let tree = RwLock::new(vec![Node::new(None, None, None)]);
+) -> Arc<RwLock<Vec<Node>>> {
+    let tree = Arc::new(RwLock::new(vec![Node::new(None, None, None)]));
     let seeds: [u64; THREADS] = std::array::from_fn(|_| rng.random());
 
     thread::scope(|scope| {
         for seed in seeds {
-            let tree = &tree;
+            let tree = Arc::clone(&tree);
             scope.spawn(move || {
                 let mut thread_rng = SmallRng::seed_from_u64(seed);
                 let start = Instant::now();
 
                 loop {
-                    iterate(tree, game, player, known_cards, &mut thread_rng);
+                    iterate(&tree, game, player, known_cards, &mut thread_rng);
                     if start.elapsed() >= budget {
                         break;
                     }
@@ -328,7 +328,7 @@ fn search_tree(
             });
         }
     });
-    tree.into_inner().unwrap()
+    tree
 }
 
 fn root_visits(
@@ -339,6 +339,7 @@ fn root_visits(
     rng: &mut SmallRng,
 ) -> Vec<(Action, u32)> {
     let tree = search_tree(game, player, budget, known_cards, rng);
+    let tree = tree.read().unwrap();
     let mut visits = Vec::new();
 
     for child in children(&tree, 0) {
