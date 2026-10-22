@@ -2,6 +2,7 @@ use crate::beliefs::Beliefs;
 use crate::cards::{Card, DECK_SIZE, suit};
 use crate::engine::{Action, Durak, MAX_TABLE, MAX_TALON, Phase, Table};
 use crate::hand::Hand;
+use crate::pool::ThreadPool;
 use crate::search;
 use rand::rngs::SmallRng;
 use std::time::Duration;
@@ -89,7 +90,7 @@ fn parse_state(fields: &[&str]) -> Option<Durak> {
     })
 }
 
-pub fn respond(line: &str, rng: &mut SmallRng, beliefs: &mut Beliefs) -> String {
+pub fn respond(line: &str, rng: &mut SmallRng, beliefs: &mut Beliefs, pool: &ThreadPool) -> String {
     let fields: Vec<&str> = line.split_whitespace().collect();
     if fields.first() != Some(&"move") || fields.len() != 11 {
         return "error expected: move <hand0> <hand1> <discard> <talon_len> <trump_card> <table> <attacker> <phase> <max_attacks> <ms>".to_string();
@@ -114,6 +115,7 @@ pub fn respond(line: &str, rng: &mut SmallRng, beliefs: &mut Beliefs) -> String 
         Duration::from_millis(millis),
         beliefs.known_cards,
         rng,
+        pool,
     );
     beliefs.record_take(&game, action);
 

@@ -9,12 +9,14 @@ mod rollout;
 mod search;
 
 use beliefs::Beliefs;
+use pool::ThreadPool;
 use rand::rngs::SmallRng;
 use std::io::{self, BufRead, Write};
 
 fn main() {
     let mut rng = rand::make_rng::<SmallRng>();
     let mut beliefs = Beliefs::default();
+    let pool = ThreadPool::new(search::THREADS);
     let stdin = io::stdin();
     let mut stdout = io::stdout();
 
@@ -30,7 +32,7 @@ fn main() {
         writeln!(
             stdout,
             "{}",
-            protocol::respond(&line, &mut rng, &mut beliefs)
+            protocol::respond(&line, &mut rng, &mut beliefs, &pool)
         )
         .unwrap();
         stdout.flush().unwrap();

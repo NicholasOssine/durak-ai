@@ -2,6 +2,7 @@ use crate::cards::{DECK_SIZE, suit};
 use crate::endgame;
 use crate::engine::{Action, Durak, MAX_TALON, Phase};
 use crate::hand::Hand;
+use crate::pool::{Task, ThreadPool};
 use crate::rollout::softmax_action;
 use rand::RngExt;
 use rand::SeedableRng;
@@ -9,7 +10,6 @@ use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
-use std::thread;
 use std::time::{Duration, Instant};
 
 const ROLLOUT_DEPTH: usize = 24;
@@ -308,26 +308,27 @@ fn search_tree(
     budget: Duration,
     known_cards: Hand,
     rng: &mut SmallRng,
+    pool: &ThreadPool,
 ) -> Arc<RwLock<Vec<Node>>> {
     let tree = Arc::new(RwLock::new(vec![Node::new(None, None, None)]));
-    let seeds: [u64; THREADS] = std::array::from_fn(|_| rng.random());
+    let game = *game;
+    let mut tasks = Vec::new();
 
-    thread::scope(|scope| {
-        for seed in seeds {
-            let tree = Arc::clone(&tree);
-            scope.spawn(move || {
-                let mut thread_rng = SmallRng::seed_from_u64(seed);
-                let start = Instant::now();
+    for _ in 0..THREADS {
+        let seed = rng.random();
+        let tree = Arc::clone(&tree);
 
-                loop {
-                    iterate(&tree, game, player, known_cards, &mut thread_rng);
-                    if start.elapsed() >= budget {
-                        break;
-                    }
-                }
-            });
-        }
-    });
+        tasks.push(Box::new(move || {
+            let mut thread_rng = SmallRng::seed_from_u64(seed);
+            let start = Instant::now();
+
+            while start.elapsed() < budget {
+                iterate(&tree, &game, player, known_cards, &mut thread_rng);
+            }
+        }) as Task);
+    }
+
+    pool.run(tasks);
     tree
 }
 
@@ -337,8 +338,9 @@ fn root_visits(
     budget: Duration,
     known_cards: Hand,
     rng: &mut SmallRng,
+    pool: &ThreadPool,
 ) -> Vec<(Action, u32)> {
-    let tree = search_tree(game, player, budget, known_cards, rng);
+    let tree = search_tree(game, player, budget, known_cards, rng, pool);
     let tree = tree.read().unwrap();
     let mut visits = Vec::new();
 
@@ -356,6 +358,7 @@ pub fn ismcts_action(
     budget: Duration,
     known_cards: Hand,
     rng: &mut SmallRng,
+    pool: &ThreadPool,
 ) -> Action {
     let player = game.current_player();
 
@@ -364,7 +367,7 @@ pub fn ismcts_action(
             return action;
         }
     }
-    let visits = root_visits(game, player, budget, known_cards, rng);
+    let visits = root_visits(game, player, budget, known_cards, rng, pool);
     let mut best = visits[0];
     for &(action, count) in &visits {
         if count > best.1 {
