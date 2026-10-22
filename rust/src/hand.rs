@@ -10,14 +10,6 @@ impl Hand {
         Hand { bits: 0 }
     }
 
-    pub fn from_cards(cards: Vec<Card>) -> Hand {
-        let mut hand = Hand::new();
-        for card in cards {
-            hand.add(card);
-        }
-        hand
-    }
-
     pub fn add(&mut self, card: Card) {
         self.bits |= 1 << card;
     }

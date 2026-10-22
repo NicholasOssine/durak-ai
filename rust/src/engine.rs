@@ -1,7 +1,5 @@
-use crate::cards::{Card, DECK_SIZE, beats, rank, suit};
+use crate::cards::{Card, DECK_SIZE, beats, rank};
 use crate::hand::Hand;
-use rand::rngs::SmallRng;
-use rand::seq::SliceRandom;
 
 pub const HAND_SIZE: usize = 6;
 pub const MAX_TALON: usize = 24;
@@ -87,39 +85,6 @@ pub struct Durak {
 }
 
 impl Durak {
-    pub fn new(rng: &mut SmallRng) -> Durak {
-        let mut deck: Vec<Card> = (0..DECK_SIZE as Card).collect();
-        deck.shuffle(rng);
-
-        let mut first_hand = deck[0..HAND_SIZE].to_vec();
-        let mut second_hand = deck[HAND_SIZE..2 * HAND_SIZE].to_vec();
-        first_hand.sort();
-        second_hand.sort();
-
-        let hands = [Hand::from_cards(first_hand), Hand::from_cards(second_hand)];
-        let mut talon = [0; MAX_TALON];
-        talon.copy_from_slice(&deck[2 * HAND_SIZE..]);
-        let trump_card = talon[0];
-        let trump = suit(trump_card);
-        let attacker = first_attacker(&hands, trump);
-        let max_attacks = HAND_SIZE.min(hands[1 - attacker].len());
-
-        Durak {
-            hands,
-            talon,
-            talon_len: MAX_TALON,
-            trump_card,
-            trump,
-            attacker,
-            table: [(0, None); MAX_TABLE],
-            table_len: 0,
-            discard: Hand::new(),
-            phase: Phase::Attack,
-            max_attacks,
-            durak: None,
-        }
-    }
-
     pub fn get_actions(&self) -> ActionList {
         let mut actions = ActionList::new();
         if self.phase == Phase::Over {
@@ -271,20 +236,4 @@ impl Durak {
             Action::End => self.end_bout(),
         }
     }
-}
-
-fn first_attacker(hands: &[Hand; 2], trump: u8) -> usize {
-    let mut best_player = 0;
-    let mut best_trump = None;
-
-    for player in 0..2 {
-        for card in hands[player].cards() {
-            if suit(card) == trump && (best_trump.is_none() || card < best_trump.unwrap()) {
-                best_trump = Some(card);
-                best_player = player;
-            }
-        }
-    }
-
-    best_player
 }
