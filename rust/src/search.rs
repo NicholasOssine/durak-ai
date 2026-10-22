@@ -322,8 +322,11 @@ fn search_tree(
             let mut thread_rng = SmallRng::seed_from_u64(seed);
             let start = Instant::now();
 
-            while start.elapsed() < budget {
+            loop {
                 iterate(&tree, &game, player, known_cards, &mut thread_rng);
+                if start.elapsed() >= budget {
+                    break;
+                }
             }
         }) as Task);
     }
