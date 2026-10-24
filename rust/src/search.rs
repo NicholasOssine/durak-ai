@@ -1,4 +1,4 @@
-use crate::cards::{DECK_SIZE, suit};
+use crate::cards::{Card, DECK_SIZE, suit};
 use crate::endgame;
 use crate::engine::{Action, Durak, MAX_TALON, Phase};
 use crate::hand::Hand;
@@ -57,39 +57,62 @@ fn simulate(game: &mut Durak, rng: &mut SmallRng) -> f64 {
     value(game)
 }
 
+struct Deal {
+    cards: [Card; DECK_SIZE],
+    len: usize,
+    known_count: usize,
+    opponent_size: usize,
+}
+
+impl Deal {
+    fn new(game: &Durak, player: usize, known_cards: Hand) -> Deal {
+        let opponent = 1 - player;
+        let mut cards = [0; DECK_SIZE];
+        let mut len = 0;
+
+        for card in game.hidden_from(player).cards() {
+            if game.talon_len > 0 && card == game.trump_card {
+                continue;
+            }
+            cards[len] = card;
+            len += 1;
+        }
+
+        let mut known_count = 0;
+        for index in 0..len {
+            if known_cards.contains(cards[index]) {
+                cards.swap(known_count, index);
+                known_count += 1;
+            }
+        }
+
+        let opponent_size = game.hands[opponent].len();
+        if known_count > opponent_size {
+            known_count = 0;
+        }
+
+        Deal {
+            cards,
+            len,
+            known_count,
+            opponent_size,
+        }
+    }
+}
+
 fn determinize(game: &Durak, player: usize, known_cards: Hand, rng: &mut SmallRng) -> Durak {
+    let mut deal = Deal::new(game, player, known_cards);
+    deal.cards[deal.known_count..deal.len].shuffle(rng);
+
     let mut state = *game;
     let opponent = 1 - player;
-    let mut unknown = [0; DECK_SIZE];
-    let mut count = 0;
-
-    for card in game.hidden_from(player).cards() {
-        if game.talon_len > 0 && card == game.trump_card {
-            continue;
-        }
-        unknown[count] = card;
-        count += 1;
-    }
-    let mut known_count = 0;
-    for index in 0..count {
-        if known_cards.contains(unknown[index]) {
-            unknown.swap(known_count, index);
-            known_count += 1;
-        }
-    }
-
-    let opponent_size = game.hands[opponent].len();
-    if known_count > opponent_size {
-        known_count = 0;
-    }
-    unknown[known_count..count].shuffle(rng);
     let mut opponent_hand = Hand::new();
-    for &card in &unknown[..opponent_size] {
+    for &card in &deal.cards[..deal.opponent_size] {
         opponent_hand.add(card);
     }
     state.hands[opponent] = opponent_hand;
 
-    let rest = &unknown[opponent_size..count];
+    let rest = &deal.cards[deal.opponent_size..deal.len];
     state.talon = [0; MAX_TALON];
     if game.talon_len > 0 {
         state.talon[0] = game.trump_card;
