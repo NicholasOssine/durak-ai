@@ -98,31 +98,35 @@ impl Deal {
             opponent_size,
         }
     }
+
+    fn sample(&mut self, game: &Durak, player: usize, rng: &mut SmallRng) -> Durak {
+        self.cards[self.known_count..self.len].shuffle(rng);
+
+        let mut state = *game;
+        let opponent = 1 - player;
+        let mut opponent_hand = Hand::new();
+        for &card in &self.cards[..self.opponent_size] {
+            opponent_hand.add(card);
+        }
+        state.hands[opponent] = opponent_hand;
+
+        let rest = &self.cards[self.opponent_size..self.len];
+        state.talon = [0; MAX_TALON];
+        if game.talon_len > 0 {
+            state.talon[0] = game.trump_card;
+            state.talon[1..=rest.len()].copy_from_slice(rest);
+            state.talon_len = rest.len() + 1;
+        } else {
+            state.talon[..rest.len()].copy_from_slice(rest);
+            state.talon_len = rest.len();
+        }
+        state
+    }
 }
 
 fn determinize(game: &Durak, player: usize, known_cards: Hand, rng: &mut SmallRng) -> Durak {
     let mut deal = Deal::new(game, player, known_cards);
-    deal.cards[deal.known_count..deal.len].shuffle(rng);
-
-    let mut state = *game;
-    let opponent = 1 - player;
-    let mut opponent_hand = Hand::new();
-    for &card in &deal.cards[..deal.opponent_size] {
-        opponent_hand.add(card);
-    }
-    state.hands[opponent] = opponent_hand;
-
-    let rest = &deal.cards[deal.opponent_size..deal.len];
-    state.talon = [0; MAX_TALON];
-    if game.talon_len > 0 {
-        state.talon[0] = game.trump_card;
-        state.talon[1..=rest.len()].copy_from_slice(rest);
-        state.talon_len = rest.len() + 1;
-    } else {
-        state.talon[..rest.len()].copy_from_slice(rest);
-        state.talon_len = rest.len();
-    }
-    state
+    deal.sample(game, player, rng)
 }
 
 struct Node {
