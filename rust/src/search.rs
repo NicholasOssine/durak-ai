@@ -124,11 +124,6 @@ impl Deal {
     }
 }
 
-fn determinize(game: &Durak, player: usize, known_cards: Hand, rng: &mut SmallRng) -> Durak {
-    let mut deal = Deal::new(game, player, known_cards);
-    deal.sample(game, player, rng)
-}
-
 struct Node {
     parent: Option<usize>,
     action: Option<Action>,
@@ -301,12 +296,12 @@ fn expand(
 
 fn iterate(
     tree: &RwLock<Vec<Node>>,
+    deal: &mut Deal,
     game: &Durak,
     player: usize,
-    known_cards: Hand,
     rng: &mut SmallRng,
 ) {
-    let mut state = determinize(game, player, known_cards, rng);
+    let mut state = deal.sample(game, player, rng);
     let (node, actions) = {
         let tree = tree.read().unwrap();
         select(&tree, &mut state)
@@ -347,10 +342,11 @@ fn search_tree(
 
         tasks.push(Box::new(move || {
             let mut thread_rng = SmallRng::seed_from_u64(seed);
+            let mut deal = Deal::new(&game, player, known_cards);
             let start = Instant::now();
 
             loop {
-                iterate(&tree, &game, player, known_cards, &mut thread_rng);
+                iterate(&tree, &mut deal, &game, player, &mut thread_rng);
                 if start.elapsed() >= budget {
                     break;
                 }
