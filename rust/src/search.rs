@@ -1,6 +1,6 @@
 use crate::cards::{Card, DECK_SIZE, suit};
 use crate::endgame;
-use crate::engine::{Action, Durak, MAX_TALON, Phase};
+use crate::engine::{Action, Durak, MAX_ACTIONS, MAX_TALON, Phase};
 use crate::hand::Hand;
 use crate::pool::{Task, ThreadPool};
 use crate::rollout::softmax_action;
@@ -237,22 +237,24 @@ fn child_of(tree: &[Node], node: usize, action: Action) -> usize {
 }
 
 fn uct_select(tree: &[Node], node: usize, actions: &[Action]) -> (Action, usize) {
-    for &action in actions {
-        let child = child_of(tree, node, action);
-        tree[child].available.fetch_add(1, Ordering::Relaxed);
+    let mut legal = [0; MAX_ACTIONS];
+
+    for (index, &action) in actions.iter().enumerate() {
+        legal[index] = child_of(tree, node, action);
+        tree[legal[index]].available.fetch_add(1, Ordering::Relaxed);
     }
 
-    let mut best = None;
+    let mut best = (actions[0], legal[0]);
     let mut best_score = f64::NEG_INFINITY;
-    for &action in actions {
-        let child = child_of(tree, node, action);
+    for (index, &action) in actions.iter().enumerate() {
+        let child = legal[index];
         let score = uct_score(&tree[child]);
         if score > best_score {
-            best = Some((action, child));
+            best = (action, child);
             best_score = score;
         }
     }
-    best.unwrap()
+    best
 }
 
 fn backpropagate(tree: &[Node], start: usize, player_0_value: f64) {
