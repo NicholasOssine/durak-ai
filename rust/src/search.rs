@@ -103,7 +103,9 @@ impl Deal {
 
     fn sample(&mut self, game: &Durak, player: usize, rng: &mut SmallRng) -> Durak {
         let needed = self.opponent_size - self.known_count;
-        if self.next + needed > self.len {
+        if needed == 0 {
+            self.cards[self.known_count..self.len].shuffle(rng);
+        } else if self.next + needed > self.len {
             self.cards[self.known_count..self.len].shuffle(rng);
             self.next = self.known_count;
         }
