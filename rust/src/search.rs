@@ -62,6 +62,7 @@ struct Deal {
     len: usize,
     known_count: usize,
     opponent_size: usize,
+    next: usize,
 }
 
 impl Deal {
@@ -96,30 +97,43 @@ impl Deal {
             len,
             known_count,
             opponent_size,
+            next: len,
         }
     }
 
     fn sample(&mut self, game: &Durak, player: usize, rng: &mut SmallRng) -> Durak {
-        self.cards[self.known_count..self.len].shuffle(rng);
+        let needed = self.opponent_size - self.known_count;
+        if self.next + needed > self.len {
+            self.cards[self.known_count..self.len].shuffle(rng);
+            self.next = self.known_count;
+        }
+        let start = self.next;
+        self.next += needed;
 
         let mut state = *game;
         let opponent = 1 - player;
         let mut opponent_hand = Hand::new();
-        for &card in &self.cards[..self.opponent_size] {
+        for &card in &self.cards[..self.known_count] {
+            opponent_hand.add(card);
+        }
+        for &card in &self.cards[start..start + needed] {
             opponent_hand.add(card);
         }
         state.hands[opponent] = opponent_hand;
 
-        let rest = &self.cards[self.opponent_size..self.len];
         state.talon = [0; MAX_TALON];
+        let mut talon_len = 0;
         if game.talon_len > 0 {
             state.talon[0] = game.trump_card;
-            state.talon[1..=rest.len()].copy_from_slice(rest);
-            state.talon_len = rest.len() + 1;
-        } else {
-            state.talon[..rest.len()].copy_from_slice(rest);
-            state.talon_len = rest.len();
+            talon_len = 1;
         }
+        for index in self.known_count..self.len {
+            if index < start || index >= start + needed {
+                state.talon[talon_len] = self.cards[index];
+                talon_len += 1;
+            }
+        }
+        state.talon_len = talon_len;
         state
     }
 }
