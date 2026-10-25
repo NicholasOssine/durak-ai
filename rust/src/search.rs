@@ -62,7 +62,6 @@ struct Deal {
     len: usize,
     known_count: usize,
     opponent_size: usize,
-    next: usize,
 }
 
 impl Deal {
@@ -97,20 +96,13 @@ impl Deal {
             len,
             known_count,
             opponent_size,
-            next: len,
         }
     }
 
     fn sample(&mut self, game: &Durak, player: usize, rng: &mut SmallRng) -> Durak {
         let needed = self.opponent_size - self.known_count;
-        if needed == 0 {
-            self.cards[self.known_count..self.len].shuffle(rng);
-        } else if self.next + needed > self.len {
-            self.cards[self.known_count..self.len].shuffle(rng);
-            self.next = self.known_count;
-        }
-        let start = self.next;
-        self.next += needed;
+        self.cards[self.known_count..self.len].shuffle(rng);
+        let start = self.known_count;
 
         let mut state = *game;
         let opponent = 1 - player;
