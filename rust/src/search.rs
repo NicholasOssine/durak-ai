@@ -365,15 +365,27 @@ pub fn ismcts_action(
     rng: &mut SmallRng,
     pool: &ThreadPool,
 ) -> Action {
+    let actions = game.get_actions();
+    if actions.len() == 1 || budget.is_zero() {
+        return actions[0];
+    }
+
     let player = game.current_player();
+    let started = Instant::now();
 
     if game.talon_len == 0 {
         if let Some(action) = endgame::best_action(&deduced(game, player), endgame::NODES, budget) {
             return action;
         }
     }
+
+    let budget = budget.saturating_sub(started.elapsed());
+    if budget.is_zero() {
+        return actions[0];
+    }
+
     let visits = root_visits(game, player, budget, known_cards, rng, pool);
-    let mut best = visits[0];
+    let mut best = (actions[0], 0);
     for &(action, count) in &visits {
         if count > best.1 {
             best = (action, count);
