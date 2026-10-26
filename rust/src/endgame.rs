@@ -1,6 +1,7 @@
 use crate::engine::{Action, Durak, MAX_TABLE, Phase, Table};
 use crate::hand::Hand;
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 pub const NODES: u32 = 120_000;
 
@@ -42,12 +43,14 @@ impl StateKey {
 
 struct Solver {
     nodes_left: u32,
+    started: Instant,
+    time_limit: Duration,
     seen: HashMap<StateKey, i8>,
 }
 
 impl Solver {
     fn minimax(&mut self, game: &Durak, mut alpha: i8, mut beta: i8) -> Option<i8> {
-        if self.nodes_left == 0 {
+        if self.nodes_left == 0 || self.started.elapsed() >= self.time_limit {
             return None;
         }
         self.nodes_left -= 1;
@@ -96,9 +99,11 @@ impl Solver {
     }
 }
 
-pub fn best_action(game: &Durak, nodes: u32) -> Option<Action> {
+pub fn best_action(game: &Durak, nodes: u32, time_limit: Duration) -> Option<Action> {
     let mut solver = Solver {
         nodes_left: nodes,
+        started: Instant::now(),
+        time_limit,
         seen: HashMap::new(),
     };
     let mut chosen_action = None;

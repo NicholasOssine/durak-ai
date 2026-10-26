@@ -368,7 +368,7 @@ pub fn ismcts_action(
     let player = game.current_player();
 
     if game.talon_len == 0 {
-        if let Some(action) = endgame::best_action(&deduced(game, player), endgame::NODES) {
+        if let Some(action) = endgame::best_action(&deduced(game, player), endgame::NODES, budget) {
             return action;
         }
     }
