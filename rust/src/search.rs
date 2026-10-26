@@ -1,4 +1,4 @@
-use crate::cards::{Card, DECK_SIZE, suit};
+use crate::cards::{DECK_SIZE, suit};
 use crate::endgame;
 use crate::engine::{Action, Durak, MAX_ACTIONS, MAX_TALON, Phase};
 use crate::hand::Hand;
@@ -57,79 +57,49 @@ fn simulate(game: &mut Durak, rng: &mut SmallRng) -> f64 {
     value(game)
 }
 
-struct Deal {
-    cards: [Card; DECK_SIZE],
-    len: usize,
-    known_count: usize,
-    opponent_size: usize,
-}
+fn determinize(game: &Durak, player: usize, known_cards: Hand, rng: &mut SmallRng) -> Durak {
+    let mut state = *game;
+    let opponent = 1 - player;
+    let mut unknown = [0; DECK_SIZE];
+    let mut count = 0;
 
-impl Deal {
-    fn new(game: &Durak, player: usize, known_cards: Hand) -> Deal {
-        let opponent = 1 - player;
-        let mut cards = [0; DECK_SIZE];
-        let mut len = 0;
-
-        for card in game.hidden_from(player).cards() {
-            if game.talon_len > 0 && card == game.trump_card {
-                continue;
-            }
-            cards[len] = card;
-            len += 1;
+    for card in game.hidden_from(player).cards() {
+        if game.talon_len > 0 && card == game.trump_card {
+            continue;
         }
-
-        let mut known_count = 0;
-        for index in 0..len {
-            if known_cards.contains(cards[index]) {
-                cards.swap(known_count, index);
-                known_count += 1;
-            }
-        }
-
-        let opponent_size = game.hands[opponent].len();
-        if known_count > opponent_size {
-            known_count = 0;
-        }
-
-        Deal {
-            cards,
-            len,
-            known_count,
-            opponent_size,
+        unknown[count] = card;
+        count += 1;
+    }
+    let mut known_count = 0;
+    for index in 0..count {
+        if known_cards.contains(unknown[index]) {
+            unknown.swap(known_count, index);
+            known_count += 1;
         }
     }
 
-    fn sample(&mut self, game: &Durak, player: usize, rng: &mut SmallRng) -> Durak {
-        let needed = self.opponent_size - self.known_count;
-        self.cards[self.known_count..self.len].shuffle(rng);
-        let start = self.known_count;
-
-        let mut state = *game;
-        let opponent = 1 - player;
-        let mut opponent_hand = Hand::new();
-        for &card in &self.cards[..self.known_count] {
-            opponent_hand.add(card);
-        }
-        for &card in &self.cards[start..start + needed] {
-            opponent_hand.add(card);
-        }
-        state.hands[opponent] = opponent_hand;
-
-        state.talon = [0; MAX_TALON];
-        let mut talon_len = 0;
-        if game.talon_len > 0 {
-            state.talon[0] = game.trump_card;
-            talon_len = 1;
-        }
-        for index in self.known_count..self.len {
-            if index < start || index >= start + needed {
-                state.talon[talon_len] = self.cards[index];
-                talon_len += 1;
-            }
-        }
-        state.talon_len = talon_len;
-        state
+    let opponent_size = game.hands[opponent].len();
+    if known_count > opponent_size {
+        known_count = 0;
     }
+    unknown[known_count..count].shuffle(rng);
+    let mut opponent_hand = Hand::new();
+    for &card in &unknown[..opponent_size] {
+        opponent_hand.add(card);
+    }
+    state.hands[opponent] = opponent_hand;
+
+    let rest = &unknown[opponent_size..count];
+    state.talon = [0; MAX_TALON];
+    if game.talon_len > 0 {
+        state.talon[0] = game.trump_card;
+        state.talon[1..=rest.len()].copy_from_slice(rest);
+        state.talon_len = rest.len() + 1;
+    } else {
+        state.talon[..rest.len()].copy_from_slice(rest);
+        state.talon_len = rest.len();
+    }
+    state
 }
 
 struct Node {
@@ -306,12 +276,12 @@ fn expand(
 
 fn iterate(
     tree: &RwLock<Vec<Node>>,
-    deal: &mut Deal,
     game: &Durak,
     player: usize,
+    known_cards: Hand,
     rng: &mut SmallRng,
 ) {
-    let mut state = deal.sample(game, player, rng);
+    let mut state = determinize(game, player, known_cards, rng);
     let (node, actions) = {
         let tree = tree.read().unwrap();
         select(&tree, &mut state)
@@ -352,11 +322,10 @@ fn search_tree(
 
         tasks.push(Box::new(move || {
             let mut thread_rng = SmallRng::seed_from_u64(seed);
-            let mut deal = Deal::new(&game, player, known_cards);
             let start = Instant::now();
 
             loop {
-                iterate(&tree, &mut deal, &game, player, &mut thread_rng);
+                iterate(&tree, &game, player, known_cards, &mut thread_rng);
                 if start.elapsed() >= budget {
                     break;
                 }
