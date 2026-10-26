@@ -8,8 +8,9 @@ use rand::RngExt;
 use rand::SeedableRng;
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
+use std::sync::RwLock;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
 const ROLLOUT_DEPTH: usize = 24;
@@ -310,31 +311,35 @@ fn search_tree(
     budget: Duration,
     known_cards: Hand,
     rng: &mut SmallRng,
-    pool: &ThreadPool,
-) -> Arc<RwLock<Vec<Node>>> {
-    let tree = Arc::new(RwLock::new(vec![Node::new(None, None, None)]));
-    let game = *game;
-    let mut tasks = Vec::new();
+) -> Vec<(Action, u32)> {
+    let tree = RwLock::new(vec![Node::new(None, None, None)]);
+    let start = Instant::now();
 
-    for _ in 0..THREADS {
-        let seed = rng.random();
-        let tree = Arc::clone(&tree);
-
-        tasks.push(Box::new(move || {
-            let mut thread_rng = SmallRng::seed_from_u64(seed);
-            let start = Instant::now();
-
-            loop {
-                iterate(&tree, &game, player, known_cards, &mut thread_rng);
-                if start.elapsed() >= budget {
-                    break;
-                }
-            }
-        }) as Task);
+    loop {
+        iterate(&tree, game, player, known_cards, rng);
+        if start.elapsed() >= budget {
+            break;
+        }
     }
 
-    pool.run(tasks);
-    tree
+    let tree = tree.into_inner().unwrap();
+    let mut visits = Vec::new();
+    for child in children(&tree, 0) {
+        visits.push((
+            tree[child].action.unwrap(),
+            tree[child].visits.load(Ordering::Relaxed),
+        ));
+    }
+    visits
+}
+
+fn add_visits(totals: &mut Vec<(Action, u32)>, visits: &[(Action, u32)]) {
+    for &(action, count) in visits {
+        match totals.iter_mut().find(|(taken, _)| *taken == action) {
+            Some(total) => total.1 += count,
+            None => totals.push((action, count)),
+        }
+    }
 }
 
 fn root_visits(
@@ -345,17 +350,28 @@ fn root_visits(
     rng: &mut SmallRng,
     pool: &ThreadPool,
 ) -> Vec<(Action, u32)> {
-    let tree = search_tree(game, player, budget, known_cards, rng, pool);
-    let tree = tree.read().unwrap();
-    let mut visits = Vec::new();
+    let game = *game;
+    let (send, receive) = channel();
+    let mut tasks = Vec::new();
 
-    for child in children(&tree, 0) {
-        visits.push((
-            tree[child].action.unwrap(),
-            tree[child].visits.load(Ordering::Relaxed),
-        ));
+    for _ in 0..THREADS {
+        let seed = rng.random();
+        let send = send.clone();
+
+        tasks.push(Box::new(move || {
+            let mut thread_rng = SmallRng::seed_from_u64(seed);
+            let visits = search_tree(&game, player, budget, known_cards, &mut thread_rng);
+            send.send(visits).unwrap();
+        }) as Task);
     }
-    visits
+
+    pool.run(tasks);
+
+    let mut totals = Vec::new();
+    for _ in 0..THREADS {
+        add_visits(&mut totals, &receive.recv().unwrap());
+    }
+    totals
 }
 
 pub fn ismcts_action(
