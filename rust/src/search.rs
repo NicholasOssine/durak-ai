@@ -148,7 +148,10 @@ fn children(tree: &[Node], node: usize) -> impl Iterator<Item = usize> + '_ {
 }
 
 fn is_untried(tree: &[Node], node: usize, action: Action) -> bool {
-    !children(tree, node).any(|child| tree[child].action == Some(action))
+    !tree[node]
+        .children
+        .iter()
+        .any(|(taken, _)| *taken == action)
 }
 
 fn untried_count(tree: &[Node], node: usize, actions: &[Action]) -> usize {
@@ -185,9 +188,12 @@ fn uct_score(node: &Node) -> f64 {
 }
 
 fn child_of(tree: &[Node], node: usize, action: Action) -> usize {
-    children(tree, node)
-        .find(|child| tree[*child].action == Some(action))
+    tree[node]
+        .children
+        .iter()
+        .find(|(taken, _)| *taken == action)
         .unwrap()
+        .1
 }
 
 fn uct_select(tree: &mut [Node], node: usize, actions: &[Action]) -> (Action, usize) {
@@ -308,8 +314,8 @@ fn search_tree(
     }
 
     let mut visits = Vec::new();
-    for child in children(&tree, 0) {
-        visits.push((tree[child].action.unwrap(), tree[child].visits));
+    for &(action, child) in &tree[0].children {
+        visits.push((action, tree[child].visits));
     }
     visits
 }
