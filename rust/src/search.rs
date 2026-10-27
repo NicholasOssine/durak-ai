@@ -8,7 +8,6 @@ use rand::RngExt;
 use rand::SeedableRng;
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
-use std::sync::RwLock;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
@@ -276,27 +275,23 @@ fn expand(
 }
 
 fn iterate(
-    tree: &RwLock<Vec<Node>>,
+    tree: &mut Vec<Node>,
     game: &Durak,
     player: usize,
     known_cards: Hand,
     rng: &mut SmallRng,
 ) {
     let mut state = determinize(game, player, known_cards, rng);
-    let (node, actions) = {
-        let tree = tree.read().unwrap();
-        select(&tree, &mut state)
-    };
+    let (node, actions) = select(tree, &mut state);
 
     let node = if state.phase == Phase::Over {
         node
     } else {
-        let mut tree = tree.write().unwrap();
-        expand(&mut tree, node, &mut state, actions.as_slice(), rng)
+        expand(tree, node, &mut state, actions.as_slice(), rng)
     };
 
     let result = simulate(&mut state, rng);
-    backpropagate(&tree.read().unwrap(), node, result);
+    backpropagate(tree, node, result);
 }
 
 fn deduced(game: &Durak, player: usize) -> Durak {
@@ -312,17 +307,16 @@ fn search_tree(
     known_cards: Hand,
     rng: &mut SmallRng,
 ) -> Vec<(Action, u32)> {
-    let tree = RwLock::new(vec![Node::new(None, None, None)]);
+    let mut tree = vec![Node::new(None, None, None)];
     let start = Instant::now();
 
     loop {
-        iterate(&tree, game, player, known_cards, rng);
+        iterate(&mut tree, game, player, known_cards, rng);
         if start.elapsed() >= budget {
             break;
         }
     }
 
-    let tree = tree.into_inner().unwrap();
     let mut visits = Vec::new();
     for child in children(&tree, 0) {
         visits.push((
