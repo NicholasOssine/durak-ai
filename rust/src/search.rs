@@ -8,7 +8,6 @@ use rand::RngExt;
 use rand::SeedableRng;
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
@@ -108,9 +107,9 @@ struct Node {
     first_child: Option<usize>,
     next_sibling: Option<usize>,
     player: Option<usize>,
-    visits: AtomicU32,
-    wins: AtomicU64,
-    available: AtomicU32,
+    visits: u32,
+    wins: f64,
+    available: u32,
 }
 
 impl Node {
@@ -121,29 +120,18 @@ impl Node {
             first_child: None,
             next_sibling: None,
             player,
-            visits: AtomicU32::new(0),
-            wins: AtomicU64::new(0.0f64.to_bits()),
-            available: AtomicU32::new(0),
+            visits: 0,
+            wins: 0.0,
+            available: 0,
         }
     }
 
-    fn visit(&self) {
-        self.visits.fetch_add(1, Ordering::Relaxed);
+    fn visit(&mut self) {
+        self.visits += 1;
     }
 
-    fn add_win(&self, value: f64) {
-        let mut old = self.wins.load(Ordering::Relaxed);
-
-        loop {
-            let new = (f64::from_bits(old) + value).to_bits();
-            match self
-                .wins
-                .compare_exchange_weak(old, new, Ordering::Relaxed, Ordering::Relaxed)
-            {
-                Ok(_) => break,
-                Err(value) => old = value,
-            }
-        }
+    fn add_win(&mut self, value: f64) {
+        self.wins += value;
     }
 }
 
@@ -186,10 +174,9 @@ fn add_child(tree: &mut Vec<Node>, parent: usize, action: Action, player: usize)
 }
 
 fn uct_score(node: &Node) -> f64 {
-    let visits = node.visits.load(Ordering::Relaxed) as f64;
-    let wins = f64::from_bits(node.wins.load(Ordering::Relaxed));
-    let available = node.available.load(Ordering::Relaxed) as f64;
-    let exploitation = wins / visits;
+    let visits = node.visits as f64;
+    let available = node.available as f64;
+    let exploitation = node.wins / visits;
     let exploration = EXPLORATION * (available.ln() / visits).sqrt();
     exploitation + exploration
 }
@@ -200,12 +187,12 @@ fn child_of(tree: &[Node], node: usize, action: Action) -> usize {
         .unwrap()
 }
 
-fn uct_select(tree: &[Node], node: usize, actions: &[Action]) -> (Action, usize) {
+fn uct_select(tree: &mut [Node], node: usize, actions: &[Action]) -> (Action, usize) {
     let mut legal = [0; MAX_ACTIONS];
 
     for (index, &action) in actions.iter().enumerate() {
         legal[index] = child_of(tree, node, action);
-        tree[legal[index]].available.fetch_add(1, Ordering::Relaxed);
+        tree[legal[index]].available += 1;
     }
 
     let mut best = (actions[0], legal[0]);
@@ -221,11 +208,11 @@ fn uct_select(tree: &[Node], node: usize, actions: &[Action]) -> (Action, usize)
     best
 }
 
-fn backpropagate(tree: &[Node], start: usize, player_0_value: f64) {
+fn backpropagate(tree: &mut [Node], start: usize, player_0_value: f64) {
     let mut current = Some(start);
 
     while let Some(index) = current {
-        let node = &tree[index];
+        let node = &mut tree[index];
         if let Some(player) = node.player {
             if player == 0 {
                 node.add_win(player_0_value);
@@ -237,7 +224,7 @@ fn backpropagate(tree: &[Node], start: usize, player_0_value: f64) {
     }
 }
 
-fn select(tree: &[Node], state: &mut Durak) -> (usize, crate::engine::ActionList) {
+fn select(tree: &mut [Node], state: &mut Durak) -> (usize, crate::engine::ActionList) {
     let mut node = 0;
     let mut actions = state.get_actions();
     tree[node].visit();
@@ -319,10 +306,7 @@ fn search_tree(
 
     let mut visits = Vec::new();
     for child in children(&tree, 0) {
-        visits.push((
-            tree[child].action.unwrap(),
-            tree[child].visits.load(Ordering::Relaxed),
-        ));
+        visits.push((tree[child].action.unwrap(), tree[child].visits));
     }
     visits
 }
