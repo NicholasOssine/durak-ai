@@ -103,9 +103,6 @@ fn determinize(game: &Durak, player: usize, known_cards: Hand, rng: &mut SmallRn
 
 struct Node {
     parent: Option<usize>,
-    action: Option<Action>,
-    first_child: Option<usize>,
-    next_sibling: Option<usize>,
     children: Vec<(Action, usize)>,
     player: Option<usize>,
     visits: u32,
@@ -114,12 +111,9 @@ struct Node {
 }
 
 impl Node {
-    fn new(parent: Option<usize>, action: Option<Action>, player: Option<usize>) -> Node {
+    fn new(parent: Option<usize>, player: Option<usize>) -> Node {
         Node {
             parent,
-            action,
-            first_child: None,
-            next_sibling: None,
             children: Vec::new(),
             player,
             visits: 0,
@@ -135,16 +129,6 @@ impl Node {
     fn add_win(&mut self, value: f64) {
         self.wins += value;
     }
-}
-
-fn children(tree: &[Node], node: usize) -> impl Iterator<Item = usize> + '_ {
-    let mut next = tree[node].first_child;
-
-    std::iter::from_fn(move || {
-        let child = next?;
-        next = tree[child].next_sibling;
-        Some(child)
-    })
 }
 
 fn is_untried(tree: &[Node], node: usize, action: Action) -> bool {
@@ -172,9 +156,7 @@ fn nth_untried(tree: &[Node], node: usize, actions: &[Action], n: usize) -> Acti
 
 fn add_child(tree: &mut Vec<Node>, parent: usize, action: Action, player: usize) -> usize {
     let child = tree.len();
-    tree.push(Node::new(Some(parent), Some(action), Some(player)));
-    tree[child].next_sibling = tree[parent].first_child;
-    tree[parent].first_child = Some(child);
+    tree.push(Node::new(Some(parent), Some(player)));
     tree[parent].children.push((action, child));
     child
 }
@@ -303,7 +285,7 @@ fn search_tree(
     known_cards: Hand,
     rng: &mut SmallRng,
 ) -> Vec<(Action, u32)> {
-    let mut tree = vec![Node::new(None, None, None)];
+    let mut tree = vec![Node::new(None, None)];
     let start = Instant::now();
 
     loop {
