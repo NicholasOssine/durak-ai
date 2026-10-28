@@ -196,6 +196,7 @@ fn backpropagate(tree: &mut [Node], start: usize, player_0_value: f64) {
 
     while let Some(index) = current {
         let node = &mut tree[index];
+        node.visits += 1;
         if let Some(player) = node.player {
             node.wins += if player == 0 {
                 player_0_value
@@ -210,13 +211,11 @@ fn backpropagate(tree: &mut [Node], start: usize, player_0_value: f64) {
 fn select(tree: &mut [Node], state: &mut Durak) -> (usize, crate::engine::ActionList) {
     let mut node = 0;
     let mut actions = state.get_actions();
-    tree[node].visits += 1;
 
     while state.phase != Phase::Over && untried_count(tree, node, actions.as_slice()) == 0 {
         let (action, child) = uct_select(tree, node, actions.as_slice());
         state.apply(action);
         node = child;
-        tree[node].visits += 1;
         actions = state.get_actions();
     }
 
@@ -239,9 +238,7 @@ fn expand(
     let player = state.current_player();
 
     state.apply(action);
-    let child = add_child(tree, node, action, player);
-    tree[child].visits += 1;
-    child
+    add_child(tree, node, action, player)
 }
 
 fn iterate(
