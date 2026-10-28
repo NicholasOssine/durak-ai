@@ -123,25 +123,22 @@ impl Node {
     }
 }
 
-fn is_untried(tree: &[Node], node: usize, action: Action) -> bool {
-    !tree[node]
-        .children
-        .iter()
-        .any(|(taken, _)| *taken == action)
+fn is_untried(node: &Node, action: Action) -> bool {
+    !node.children.iter().any(|(taken, _)| *taken == action)
 }
 
-fn untried_count(tree: &[Node], node: usize, actions: &[Action]) -> usize {
+fn untried_count(node: &Node, actions: &[Action]) -> usize {
     actions
         .iter()
-        .filter(|action| is_untried(tree, node, **action))
+        .filter(|action| is_untried(node, **action))
         .count()
 }
 
-fn nth_untried(tree: &[Node], node: usize, actions: &[Action], n: usize) -> Action {
+fn nth_untried(node: &Node, actions: &[Action], n: usize) -> Action {
     actions
         .iter()
         .copied()
-        .filter(|action| is_untried(tree, node, *action))
+        .filter(|action| is_untried(node, *action))
         .nth(n)
         .unwrap()
 }
@@ -161,9 +158,8 @@ fn uct_score(node: &Node) -> f64 {
     exploitation + exploration
 }
 
-fn child_of(tree: &[Node], node: usize, action: Action) -> usize {
-    tree[node]
-        .children
+fn child_of(node: &Node, action: Action) -> usize {
+    node.children
         .iter()
         .find(|(taken, _)| *taken == action)
         .unwrap()
@@ -174,7 +170,7 @@ fn uct_select(tree: &mut [Node], node: usize, actions: &[Action]) -> (Action, us
     let mut legal = [0; MAX_ACTIONS];
 
     for (index, &action) in actions.iter().enumerate() {
-        legal[index] = child_of(tree, node, action);
+        legal[index] = child_of(&tree[node], action);
         tree[legal[index]].available += 1;
     }
 
@@ -208,39 +204,6 @@ fn backpropagate(tree: &mut [Node], start: usize, player_0_value: f64) {
     }
 }
 
-fn select(tree: &mut [Node], state: &mut Durak) -> (usize, crate::engine::ActionList) {
-    let mut node = 0;
-    let mut actions = state.get_actions();
-
-    while state.phase != Phase::Over && untried_count(tree, node, actions.as_slice()) == 0 {
-        let (action, child) = uct_select(tree, node, actions.as_slice());
-        state.apply(action);
-        node = child;
-        actions = state.get_actions();
-    }
-
-    (node, actions)
-}
-
-fn expand(
-    tree: &mut Vec<Node>,
-    node: usize,
-    state: &mut Durak,
-    actions: &[Action],
-    rng: &mut SmallRng,
-) -> usize {
-    let count = untried_count(tree, node, actions);
-    if count == 0 {
-        return node;
-    }
-
-    let action = nth_untried(tree, node, actions, rng.random_range(0..count));
-    let player = state.current_player();
-
-    state.apply(action);
-    add_child(tree, node, action, player)
-}
-
 fn iterate(
     tree: &mut Vec<Node>,
     game: &Durak,
@@ -249,13 +212,27 @@ fn iterate(
     rng: &mut SmallRng,
 ) {
     let mut state = determinize(game, player, known_cards, rng);
-    let (node, actions) = select(tree, &mut state);
+    let mut node = 0;
 
-    let node = if state.phase == Phase::Over {
-        node
-    } else {
-        expand(tree, node, &mut state, actions.as_slice(), rng)
-    };
+    loop {
+        if state.phase == Phase::Over {
+            break;
+        }
+
+        let actions = state.get_actions();
+        let count = untried_count(&tree[node], actions.as_slice());
+        if count > 0 {
+            let action = nth_untried(&tree[node], actions.as_slice(), rng.random_range(0..count));
+            let player = state.current_player();
+            state.apply(action);
+            node = add_child(tree, node, action, player);
+            break;
+        }
+
+        let (action, child) = uct_select(tree, node, actions.as_slice());
+        state.apply(action);
+        node = child;
+    }
 
     let result = simulate(&mut state, rng);
     backpropagate(tree, node, result);
