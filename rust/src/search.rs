@@ -325,7 +325,10 @@ pub fn ismcts_action(
     let started = Instant::now();
 
     if game.talon_len == 0 {
-        if let Some(action) = endgame::best_action(&deduced(game, player), endgame::NODES, budget) {
+        let endgame_budget = budget / 2;
+        if let Some(action) =
+            endgame::best_action(&deduced(game, player), endgame::NODES, endgame_budget)
+        {
             return action;
         }
     }
