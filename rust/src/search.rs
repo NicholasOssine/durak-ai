@@ -56,7 +56,7 @@ fn simulate(game: &mut Durak, rng: &mut SmallRng) -> f64 {
     value(game)
 }
 
-fn determinize(game: &Durak, player: usize, known_cards: Hand, rng: &mut SmallRng) -> Durak {
+fn determinize(game: &Durak, player: usize, _known_cards: Hand, rng: &mut SmallRng) -> Durak {
     let mut state = *game;
     let opponent = 1 - player;
     let mut unknown = [0; DECK_SIZE];
@@ -69,19 +69,8 @@ fn determinize(game: &Durak, player: usize, known_cards: Hand, rng: &mut SmallRn
         unknown[count] = card;
         count += 1;
     }
-    let mut known_count = 0;
-    for index in 0..count {
-        if known_cards.contains(unknown[index]) {
-            unknown.swap(known_count, index);
-            known_count += 1;
-        }
-    }
-
     let opponent_size = game.hands[opponent].len();
-    if known_count > opponent_size {
-        known_count = 0;
-    }
-    unknown[known_count..count].shuffle(rng);
+    unknown[..count].shuffle(rng);
     let mut opponent_hand = Hand::new();
     for &card in &unknown[..opponent_size] {
         opponent_hand.add(card);
