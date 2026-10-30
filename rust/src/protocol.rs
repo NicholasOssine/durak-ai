@@ -1,4 +1,3 @@
-use crate::beliefs::Beliefs;
 use crate::cards::{Card, DECK_SIZE, suit};
 use crate::engine::{Action, Durak, MAX_TABLE, MAX_TALON, Phase, Table};
 use crate::hand::Hand;
@@ -53,7 +52,6 @@ fn parse_table(text: &str) -> Option<(Table, usize)> {
 fn parse_hand(text: &str) -> Option<Hand> {
     let mask: u64 = text.parse().ok()?;
     let mut hand = Hand::new();
-
     for card in 0..DECK_SIZE as Card {
         if mask & (1u64 << card) != 0 {
             hand.add(card);
@@ -90,7 +88,7 @@ fn parse_state(fields: &[&str]) -> Option<Durak> {
     })
 }
 
-pub fn respond(line: &str, rng: &mut SmallRng, beliefs: &mut Beliefs, pool: &ThreadPool) -> String {
+pub fn respond(line: &str, rng: &mut SmallRng, pool: &ThreadPool) -> String {
     let fields: Vec<&str> = line.split_whitespace().collect();
     if fields.first() != Some(&"move") || fields.len() != 11 {
         return "error expected: move <hand0> <hand1> <discard> <talon_len> <trump_card> <table> <attacker> <phase> <max_attacks> <ms>".to_string();
@@ -108,16 +106,8 @@ pub fn respond(line: &str, rng: &mut SmallRng, beliefs: &mut Beliefs, pool: &Thr
         return "error no legal actions".to_string();
     }
 
-    beliefs.update(&game, game.current_player());
-
-    let action = search::ismcts_action(
-        &game,
-        Duration::from_millis(millis),
-        beliefs.known_cards,
-        rng,
-        pool,
-    );
-    beliefs.record_take(&game, action);
+    let action =
+        search::ismcts_action(&game, Duration::from_millis(millis), Hand::new(), rng, pool);
 
     format_action(action)
 }
