@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 
+from cards import rank, suit
 from engine import Durak
 from heuristic import heuristic_action
 from search import ismcts_action
@@ -13,6 +14,33 @@ BINARY = os.path.join(
     "release",
     "durak.exe" if os.name == "nt" else "durak",
 )
+
+CARD_RANKS = ("6", "7", "8", "9", "10", "J", "Q", "K", "A")
+CARD_SUITS = ("S", "C", "H", "D")
+
+
+def format_card(card):
+    return f"{CARD_RANKS[rank(card)]}{CARD_SUITS[suit(card)]}"
+
+
+def format_action(action):
+    action_type, card = action
+    if action_type == "take":
+        return "Take cards"
+    if action_type == "end":
+        return "End bout"
+    return f"{action_type.capitalize()} with {format_card(card)}"
+
+
+def format_table(table):
+    if not table:
+        return "empty"
+
+    rows = []
+    for attack, defence in table:
+        defence_text = "-" if defence is None else format_card(defence)
+        rows.append(f"{format_card(attack)} / {defence_text}")
+    return ", ".join(rows)
 
 
 def play(agents):
