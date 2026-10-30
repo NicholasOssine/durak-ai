@@ -56,7 +56,7 @@ fn simulate(game: &mut Durak, rng: &mut SmallRng) -> f64 {
     value(game)
 }
 
-fn determinize(game: &Durak, player: usize, _known_cards: Hand, rng: &mut SmallRng) -> Durak {
+fn determinize(game: &Durak, player: usize, rng: &mut SmallRng) -> Durak {
     let mut state = *game;
     let opponent = 1 - player;
     let mut unknown = [0; DECK_SIZE];
@@ -193,14 +193,8 @@ fn backpropagate(tree: &mut [Node], start: usize, player_0_value: f64) {
     }
 }
 
-fn iterate(
-    tree: &mut Vec<Node>,
-    game: &Durak,
-    player: usize,
-    known_cards: Hand,
-    rng: &mut SmallRng,
-) {
-    let mut state = determinize(game, player, known_cards, rng);
+fn iterate(tree: &mut Vec<Node>, game: &Durak, player: usize, rng: &mut SmallRng) {
+    let mut state = determinize(game, player, rng);
     let mut node = 0;
 
     loop {
@@ -237,14 +231,13 @@ fn search_tree(
     game: &Durak,
     player: usize,
     budget: Duration,
-    known_cards: Hand,
     rng: &mut SmallRng,
 ) -> Vec<(Action, u32)> {
     let mut tree = vec![Node::new(None, None)];
     let start = Instant::now();
 
     loop {
-        iterate(&mut tree, game, player, known_cards, rng);
+        iterate(&mut tree, game, player, rng);
         if start.elapsed() >= budget {
             break;
         }
@@ -270,7 +263,6 @@ fn root_visits(
     game: &Durak,
     player: usize,
     budget: Duration,
-    known_cards: Hand,
     rng: &mut SmallRng,
     pool: &ThreadPool,
 ) -> Vec<(Action, u32)> {
@@ -284,7 +276,7 @@ fn root_visits(
 
         tasks.push(Box::new(move || {
             let mut thread_rng = SmallRng::seed_from_u64(seed);
-            let visits = search_tree(&game, player, budget, known_cards, &mut thread_rng);
+            let visits = search_tree(&game, player, budget, &mut thread_rng);
             send.send(visits).unwrap();
         }) as Task);
     }
@@ -301,7 +293,6 @@ fn root_visits(
 pub fn ismcts_action(
     game: &Durak,
     budget: Duration,
-    known_cards: Hand,
     rng: &mut SmallRng,
     pool: &ThreadPool,
 ) -> Action {
@@ -327,7 +318,7 @@ pub fn ismcts_action(
         return actions[0];
     }
 
-    let visits = root_visits(game, player, budget, known_cards, rng, pool);
+    let visits = root_visits(game, player, budget, rng, pool);
     let mut best = (actions[0], 0);
     for &(action, count) in &visits {
         if count > best.1 {

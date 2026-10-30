@@ -106,8 +106,7 @@ pub fn respond(line: &str, rng: &mut SmallRng, pool: &ThreadPool) -> String {
         return "error no legal actions".to_string();
     }
 
-    let action =
-        search::ismcts_action(&game, Duration::from_millis(millis), Hand::new(), rng, pool);
+    let action = search::ismcts_action(&game, Duration::from_millis(millis), rng, pool);
 
     format_action(action)
 }
