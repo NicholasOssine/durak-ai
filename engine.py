@@ -43,7 +43,9 @@ class Durak:
         for player in (0, 1):
             hand = self.hands[player]
             for card in hand:
-                if suit(card) == self.trump and (best_trump is None or card < best_trump):
+                if suit(card) == self.trump and (
+                    best_trump is None or card < best_trump
+                ):
                     best_trump = card
                     best_player = player
 
@@ -56,13 +58,17 @@ class Durak:
         if self.phase == "DEFEND":
             defender = 1 - self.attacker
             attack_card = self.table[-1][0]
-            actions = [("defend", card) for card in self.hands[defender] if beats(attack_card, card, self.trump)]
+            actions = [
+                ("defend", card)
+                for card in self.hands[defender]
+                if beats(attack_card, card, self.trump)
+            ]
             actions.append(("take", None))
             return actions
-        
+
         if self.phase == "ATTACK" and not self.table:
             return [("attack", card) for card in self.hands[self.attacker]]
-        
+
         actions = []
         if len(self.table) < self.max_attacks:
             table_ranks = set()
@@ -70,7 +76,11 @@ class Durak:
                 for card in row:
                     if card is not None:
                         table_ranks.add(rank(card))
-            actions = [("attack", card) for card in self.hands[self.attacker] if rank(card) in table_ranks]
+            actions = [
+                ("attack", card)
+                for card in self.hands[self.attacker]
+                if rank(card) in table_ranks
+            ]
 
         actions.append(("end", None))
         return actions
