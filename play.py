@@ -45,19 +45,31 @@ def format_table(table):
 
 def show_game(game, player):
     opponent = 1 - player
-    role = "attacking" if player == game.attacker else "defending"
+    opponent_cards = len(game.hands[opponent])
+    card_word = "card" if opponent_cards == 1 else "cards"
+
+    if game.phase == "TAKING":
+        status = "Opponent is taking."
+    elif player == game.attacker:
+        status = "You are attacking."
+    else:
+        status = "You are defending."
 
     print()
     print(f"Trump: {format_card(game.trump_card)}    Talon: {len(game.talon)}")
-    print(f"Opponent: {len(game.hands[opponent])} cards")
+    print(f"Opponent: {opponent_cards} {card_word}")
     print(f"Table: {format_table(game.table)}")
-    print("Your hand: " + " ".join(format_card(card) for card in game.hands[player]))
-    print(f"You are {role}.")
+    print(
+        "Your hand: "
+        + " ".join(format_card(card) for card in sorted(game.hands[player]))
+    )
+    print(status)
 
 
 def human_action(game):
     show_game(game, game.current_player())
     actions = game.get_actions()
+    actions.sort(key=lambda action: (action[1] is None, action[1]))
 
     print()
     for number, action in enumerate(actions, 1):
@@ -163,14 +175,21 @@ class RustEngine:
 def human_game():
     human = 0
     game = Durak()
+    engine = RustEngine()
 
-    while game.phase != "OVER":
-        if game.current_player() == human:
-            action = human_action(game)
-        else:
-            action = heuristic_action(game)
-            print(f"\nComputer: {format_action(action)}")
-        game.apply(action)
+    try:
+        while game.phase != "OVER":
+            if game.current_player() == human:
+                action = human_action(game)
+            else:
+                action = engine(game)
+                print(f"\nComputer: {format_action(action)}")
+            game.apply(action)
+    except (EOFError, KeyboardInterrupt):
+        print("\nGame ended")
+        return
+    finally:
+        engine.close()
 
     print()
     if game.durak is None:
@@ -181,6 +200,8 @@ def human_game():
         print("You won")
 
 
+# Pass "human" to play against main ISMCTS Rust agent
+# Pass "python" to simulate match between ISMCTS and weaker heuristic agent
 if "human" in sys.argv[1:]:
     human_game()
 elif "python" in sys.argv[1:]:
