@@ -43,6 +43,37 @@ def format_table(table):
     return ", ".join(rows)
 
 
+def show_game(game, player):
+    opponent = 1 - player
+    role = "attacking" if player == game.attacker else "defending"
+
+    print()
+    print(f"Trump: {format_card(game.trump_card)}    Talon: {len(game.talon)}")
+    print(f"Opponent: {len(game.hands[opponent])} cards")
+    print(f"Table: {format_table(game.table)}")
+    print("Your hand: " + " ".join(format_card(card) for card in game.hands[player]))
+    print(f"You are {role}.")
+
+
+def human_action(game):
+    show_game(game, game.current_player())
+    actions = game.get_actions()
+
+    print()
+    for number, action in enumerate(actions, 1):
+        print(f"{number}. {format_action(action)}")
+
+    while True:
+        try:
+            choice = int(input("Choose: "))
+        except ValueError:
+            choice = 0
+
+        if 1 <= choice <= len(actions):
+            return actions[choice - 1]
+        print(f"Choose a number from 1 to {len(actions)}.")
+
+
 def play(agents):
     game = Durak()
     while game.phase != "OVER":
@@ -129,7 +160,30 @@ class RustEngine:
         self.process.wait()
 
 
-if "python" in sys.argv[1:]:
+def human_game():
+    human = 0
+    game = Durak()
+
+    while game.phase != "OVER":
+        if game.current_player() == human:
+            action = human_action(game)
+        else:
+            action = heuristic_action(game)
+            print(f"\nComputer: {format_action(action)}")
+        game.apply(action)
+
+    print()
+    if game.durak is None:
+        print("Draw")
+    elif game.durak == human:
+        print("You are the durak")
+    else:
+        print("You won")
+
+
+if "human" in sys.argv[1:]:
+    human_game()
+elif "python" in sys.argv[1:]:
     match(ismcts_action, heuristic_action, games=50)
 else:
     engine = RustEngine()
